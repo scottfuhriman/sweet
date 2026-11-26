@@ -90,8 +90,10 @@ node scripts/help.js [topic|all]
 
 ```
 node --test tests/*.test.js      # fast: YAML reader, plan.js, hooks in every installed runtime, help
-claude plugin eval .             # model-graded scenarios in evals/ (makes real model calls)
+claude plugin eval . --allow-tools Write Edit   # model-graded scenarios in evals/ (real model calls, about $0.60 per single run)
 ```
+
+The eval cases do not grant shell tools. On Windows the eval runner refuses a shell grant because it has no sandbox there, so the skills under test are expected to fall back to Read and Grep.
 
 The hook tests run the same transcript through the Node, sh + awk and PowerShell versions, so the three stay in step.
 
