@@ -1,0 +1,7 @@
+{
+  "name": "sweet",
+  "version": "0.1.0",
+  "description": "Software Engineer Execution Toolkit: a conversational, spec-driven workflow from idea to production with traceable plans, token-budgeted tasks, multi-agent review gates and selectable automation levels.",
+  "license": "CC0-1.0",
+  "keywords": ["workflow", "sdlc", "planning", "requirements", "architecture", "review", "automation"]
+}

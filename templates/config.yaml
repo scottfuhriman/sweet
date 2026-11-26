@@ -1,0 +1,94 @@
+# sweet project configuration. Edit by hand or rerun /sweet:setup <section>.
+# Scripts read this file, so keep it to plain maps, lists and scalars.
+version: 1
+phase: setup                 # setup | discover | design | plan | build | ship | learn
+
+user:
+  experience: intermediate   # novice | intermediate | expert: sets explanation depth
+  platform: windows          # windows | linux | macos
+
+project:
+  name: ""
+  summary: ""
+
+methodology:
+  primary: spec-incremental  # spec-incremental | lean | agile | scrum | kanban | xp | fdd | rad
+  practices: [small-batches, tdd, trunk-based]
+  vocabulary: spec-incremental   # profile from references/profiles.md
+  custom_terms: {}           # e.g. {epic: initiative, task: ticket}
+  cadence: none              # none | sprint-1w | sprint-2w | cycle-6w
+
+team:
+  mode: individual           # individual | team
+  # team mode: each person's id and initials live in .sweet/local.yaml (git-ignored),
+  # new work item and answer ids carry those initials (T-AB-7, Q-AB-3), the plan is split
+  # into .sweet/plan/<epic>.yaml files, and append-only logs use git's union merge.
+
+git:
+  commits: conventional      # conventional | free
+  branch_pattern: "{type}/{id}-{slug}"   # e.g. feat/T-4-login-form
+  open_pr: true              # L2 and above open a pull or merge request per task
+  pr_draft: false
+  base_branch: main
+
+ci:
+  provider: none             # none | github-actions | gitlab-ci | azure-pipelines | bitbucket | other
+  generate: false            # true lets /sweet:design create the pipeline for the chosen provider
+  use_results: auto          # auto | off: read CI results in L4 batch reviews when a pipeline exists
+
+estimates:
+  hours_per_100k_tokens: 2   # rough until calibrated; /sweet:learn runs plan.js calibrate
+  calibrated: ""
+
+tracker:
+  kind: local                # local | github | gitlab | jira | linear | azure-devops | other
+  project: ""                # owner/repo, group/project, Jira key, Linear team
+  sync: manual               # manual | on-change
+
+automation:
+  level: L1                  # L0 advise | L1 pair | L2 task | L3 parallel | L4 unattended
+  max_parallel: 3            # L3 and L4 concurrent builders
+  unattended:
+    batch_size: 5            # items finished before the review checkpoint
+    batch_unit: task         # task | story | epic
+    stop_on_gate_failure: true
+    max_fix_attempts: 2
+
+budget:
+  ceiling_tokens: 150000     # advisory ceiling per main session; past it, quality may drop. Never blocks.
+  measure: uncached          # uncached: input + output tokens summed over the session | context: window size incl. cache
+  warn_at: 0.70
+  checkpoint_at: 0.85        # suggest a handoff and fresh session
+  task_max_ratio: 0.80       # plan.js warns when a task estimate exceeds this share of the ceiling
+  enforce: true              # false turns the budget notices off
+
+quality:
+  gates: [tests, lint, spec-review, code-review, security-review, license, deps]
+  coverage_min: 0
+  test_command: ""
+  lint_command: ""
+
+licenses:
+  allow: [MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD]
+  deny: [AGPL-3.0, GPL-3.0, SSPL-1.0]
+  unknown: review            # review | deny
+
+dependencies:
+  max_direct: 15
+  prefer_stdlib: true
+
+cost:
+  model_pricing_note: ""     # where the token prices used for estimates came from
+  token_budget_monthly_usd: 0
+  hosting_budget_monthly_usd: 0
+
+scripting:
+  language: node             # node | python | powershell | bash
+
+stack:
+  common: []                 # the developer's usual stack, offered first in design
+  chosen: {}
+
+interrogation:
+  depth: relentless          # light | standard | thorough | relentless
+  checkpoint_every: 5        # question rounds before offering to move on

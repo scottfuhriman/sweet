@@ -1,0 +1,226 @@
+#!/usr/bin/env node
+'use strict';
+// Deterministic plan operations over .sweet/plan.yaml. No dependencies.
+// Usage: node plan.js <command> [args]
+//   validate              schema, ids, deps, cycles, budget per task, requirement coverage
+//   status                counts by status and per container progress
+//   next [n]              the n ready tasks (deps done), priority then id order
+//   show <id>             one item as compact JSON (its context pack)
+//   start <id>            mark doing and record the active task
+//   set <id> <status>     change status (todo|doing|review|done|blocked|dropped)
+//   done <id>             mark done and clear the active task
+//   checkpoint <id>       keep status, clear active task, note that a handoff exists
+//   trace                 requirement -> tasks -> status table
+//   graph                 mermaid dependency graph
+// Status edits rewrite only the status line, so comments and layout survive.
+const fs = require('fs');
+const path = require('path');
+const { findRoot, load, loadPlan, writeJson } = require('./lib/state');
+const { STATUSES, isTask, estimateTotal, readyItems } = require('./lib/plan-model');
+
+const [cmd, a1, a2] = process.argv.slice(2);
+const root = findRoot();
+if (!root) die('no .sweet/ folder found. Run /sweet:setup first.');
+const { dir, config } = load(root);
+const plan = ['usage', 'help'].includes(cmd) ? { items: [] } : loadPlan(dir);
+if (!plan) die('no .sweet/plan.yaml yet. Run /sweet:plan first.');
+const est = config.estimates || {};
+const hoursPer100k = Number(est.hours_per_100k_tokens) || 2;
+const hours = (tokens) => Math.round((tokens / 100000) * hoursPer100k * 10) / 10;
+const items = (plan && plan.items) || [];
+const byId = new Map(items.map((t) => [String(t.id), t]));
+
+function readLines(file) {
+  try {
+    return fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  } catch { return []; }
+}
+function die(m) { console.error('plan: ' + m); process.exit(1); }
+function need(id) { const t = byId.get(String(id)); if (!t) die(`unknown id ${id}`); return t; }
+
+function setStatus(id, status) {
+  if (!STATUSES.includes(status)) die(`status must be one of ${STATUSES.join(', ')}`);
+  const t = need(id);
+  const planFile = t.__file;
+  const src = fs.readFileSync(planFile, 'utf8');
+  const eol = src.includes('\r\n') ? '\r\n' : '\n';
+  const lines = src.split(/\r?\n/);
+  const esc = String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const start = lines.findIndex((l) => new RegExp(`^\\s*-\\s+id:\\s*["']?${esc}["']?\\s*(#.*)?$`).test(l));
+  if (start < 0) die(`could not find "- id: ${id}" line (id must be the first key of the item)`);
+  const dash = lines[start].search(/-/);
+  const col = lines[start].indexOf('id:');
+  let at = -1;
+  for (let k = start + 1; k < lines.length; k++) {
+    const l = lines[k];
+    if (!l.trim() || /^\s*#/.test(l)) continue;
+    const ind = l.search(/\S/);
+    if (ind <= dash) break;
+    if (ind === col && /^\s*status:/.test(l)) { at = k; break; }
+  }
+  const line = ' '.repeat(col) + 'status: ' + status;
+  if (at >= 0) lines[at] = line; else lines.splice(start + 1, 0, line);
+  fs.writeFileSync(planFile, lines.join(eol));
+  const hist = path.join(dir, 'state', 'history.jsonl');
+  fs.mkdirSync(path.dirname(hist), { recursive: true });
+  fs.appendFileSync(hist, JSON.stringify({ ts: new Date().toISOString(), id: t.id, from: t.status, to: status }) + '\n');
+  t.status = status;
+}
+
+function reqIds() {
+  try {
+    const prd = fs.readFileSync(path.join(dir, 'prd.md'), 'utf8');
+    return new Set(prd.match(/\b(?:R|NFR)-\d+\b/g) || []);
+  } catch { return new Set(); }
+}
+
+function validate() {
+  const errs = [], warns = [];
+  const seen = new Set();
+  const max = Math.floor(config.budget.ceiling_tokens * config.budget.task_max_ratio);
+  const reqs = reqIds();
+  const covered = new Set();
+  for (const t of items) {
+    const id = String(t.id || '');
+    if (!id) { errs.push('item without id'); continue; }
+    if (seen.has(id)) errs.push(`${id}: duplicate id`);
+    seen.add(id);
+    if (!t.title) errs.push(`${id}: missing title`);
+    if (t.status && !STATUSES.includes(t.status)) errs.push(`${id}: bad status "${t.status}"`);
+    if (t.parent && !byId.has(String(t.parent))) errs.push(`${id}: parent ${t.parent} not found`);
+    for (const d of t.deps || []) if (!byId.has(String(d))) errs.push(`${id}: dep ${d} not found`);
+    for (const r of t.reqs || []) { covered.add(r); if (reqs.size && !reqs.has(r)) errs.push(`${id}: requirement ${r} not in prd.md`); }
+    if (isTask(t)) {
+      const est = estimateTotal(t);
+      if (!est) warns.push(`${id}: no token estimate`);
+      else if (est > max) warns.push(`${id}: estimate ${est} is over the advised task size ${max}; consider splitting (larger tasks risk lower quality)`);
+      if (!(t.acceptance || []).length) warns.push(`${id}: no acceptance criteria`);
+      if (!(t.reqs || []).length) warns.push(`${id}: not traced to a requirement`);
+    }
+  }
+  // cycle check (iterative DFS)
+  const state = new Map();
+  for (const t of items) {
+    if (state.get(t.id)) continue;
+    const stack = [[t.id, 0]];
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      const [id, k] = top;
+      state.set(id, 1);
+      const deps = ((byId.get(String(id)) || {}).deps) || [];
+      if (k < deps.length) {
+        top[1]++;
+        const d = deps[k];
+        if (state.get(d) === 1) { errs.push(`dependency cycle through ${id} -> ${d}`); continue; }
+        if (!state.get(d) && byId.has(String(d))) stack.push([d, 0]);
+      } else { state.set(id, 2); stack.pop(); }
+    }
+  }
+  for (const r of reqs) if (!covered.has(r)) warns.push(`${r}: no task covers this requirement`);
+  for (const w of warns) console.log('warn  ' + w);
+  for (const e of errs) console.log('error ' + e);
+  console.log(errs.length ? `invalid: ${errs.length} errors, ${warns.length} warnings` : `ok: ${items.length} items, ${warns.length} warnings`);
+  process.exit(errs.length ? 1 : 0);
+}
+
+function status() {
+  const tasks = items.filter(isTask);
+  const count = {};
+  for (const t of tasks) count[t.status || 'todo'] = (count[t.status || 'todo'] || 0) + 1;
+  const left = tasks.filter((t) => !['done', 'dropped'].includes(t.status)).reduce((s, t) => s + estimateTotal(t), 0);
+  console.log(`tasks: ${tasks.length}  ` + STATUSES.filter((s) => count[s]).map((s) => `${s}=${count[s]}`).join('  '));
+  console.log(`remaining estimate: ${left} tokens, about ${hours(left)} h at ${hoursPer100k} h per 100k tokens` +
+    (est.calibrated ? ` (calibrated ${est.calibrated})` : ' (default rate, run plan.js calibrate after a few tasks)'));
+  for (const c of items.filter((t) => !isTask(t))) {
+    const kids = tasks.filter((t) => String(t.parent) === String(c.id));
+    const done = kids.filter((t) => t.status === 'done').length;
+    console.log(`${c.id} ${c.title}: ${done}/${kids.length}`);
+  }
+  const blocked = tasks.filter((t) => t.status === 'blocked');
+  if (blocked.length) console.log('blocked: ' + blocked.map((t) => t.id).join(', '));
+  const ready = readyItems(plan).map((t) => t.id);
+  console.log('ready: ' + (ready.join(', ') || 'none'));
+}
+
+const activeFile = path.join(dir, 'state', 'active-task.json');
+switch (cmd) {
+  case 'validate': validate(); break;
+  case 'status': status(); break;
+  case 'next': {
+    const n = Number(a1) || 1;
+    for (const t of readyItems(plan).slice(0, n)) console.log(`${t.id}\t${estimateTotal(t)}\t${t.title}`);
+    break;
+  }
+  case 'show': console.log(JSON.stringify(need(a1))); break;
+  case 'start':
+    setStatus(a1, 'doing');
+    writeJson(activeFile, { id: need(a1).id, started: new Date().toISOString() });
+    console.log(`started ${a1}`);
+    break;
+  case 'set': setStatus(a1, a2); console.log(`${a1} -> ${a2}`); break;
+  case 'done':
+    setStatus(a1, 'done');
+    try { fs.unlinkSync(activeFile); } catch { /* none */ }
+    console.log(`done ${a1}`);
+    break;
+  case 'checkpoint':
+    need(a1);
+    try { fs.unlinkSync(activeFile); } catch { /* none */ }
+    console.log(`checkpointed ${a1}; resume from .sweet/state/handoff/${a1}.md`);
+    break;
+  case 'trace': {
+    const rows = new Map();
+    for (const t of items.filter(isTask)) for (const r of t.reqs || []) {
+      if (!rows.has(r)) rows.set(r, []);
+      rows.get(r).push(`${t.id}:${t.status || 'todo'}`);
+    }
+    for (const r of reqIds()) if (!rows.has(r)) rows.set(r, []);
+    console.log('| req | tasks |\n|---|---|');
+    for (const [r, ts] of [...rows].sort((x, y) => x[0].localeCompare(y[0], undefined, { numeric: true }))) {
+      console.log(`| ${r} | ${ts.join(', ') || 'UNCOVERED'} |`);
+    }
+    break;
+  }
+  case 'graph': {
+    console.log('graph TD');
+    for (const t of items.filter(isTask)) {
+      console.log(`  ${t.id}["${t.id} ${String(t.title).replace(/"/g, "'")} (${t.status || 'todo'})"]`);
+      for (const d of t.deps || []) console.log(`  ${d} --> ${t.id}`);
+    }
+    break;
+  }
+  case 'calibrate': {
+    // actual hours per 100k estimated tokens, from first "doing" to "done" in history (median)
+    const rows = readLines(path.join(dir, 'state', 'history.jsonl'));
+    const start = new Map(), rates = [];
+    for (const r of rows) {
+      if (r.to === 'doing' && !start.has(r.id)) start.set(r.id, Date.parse(r.ts));
+      if (r.to === 'done' && start.has(r.id)) {
+        const t = byId.get(String(r.id));
+        const e = t && estimateTotal(t);
+        const h = (Date.parse(r.ts) - start.get(r.id)) / 3600000;
+        if (e && h > 0) rates.push(h / (e / 100000));
+      }
+    }
+    if (rates.length < 3) { console.log(`need 3+ finished tasks with history, have ${rates.length}; keeping ${hoursPer100k} h per 100k`); break; }
+    rates.sort((x, y) => x - y);
+    const med = Math.round(rates[Math.floor(rates.length / 2)] * 100) / 100;
+    console.log(`measured ${med} h per 100k tokens over ${rates.length} tasks (current setting ${hoursPer100k}).`);
+    console.log(`to apply: set estimates.hours_per_100k_tokens: ${med} and estimates.calibrated: ${new Date().toISOString().slice(0, 10)} in config.yaml`);
+    break;
+  }
+  case 'usage': {
+    // latest row per session: compactions do not reset the count, so this is the session's full total
+    const rows = readLines(path.join(dir, 'metrics', 'usage.jsonl'));
+    const last = new Map();
+    for (const r of rows) last.set(r.session, r);
+    const list = [...last.values()].slice(-(Number(a1) || 20));
+    console.log('| session | last seen | task | uncached tokens | context tokens |\n|---|---|---|---|---|');
+    for (const r of list) console.log(`| ${String(r.session).slice(0, 8)} | ${String(r.ts).slice(0, 16)} | ${r.task || ''} | ${r.uncached_tokens} | ${r.context_tokens} |`);
+    const tot = list.reduce((s, r) => s + (r.uncached_tokens || 0), 0);
+    console.log(`${list.length} sessions, ${tot} uncached tokens in total`);
+    break;
+  }
+  default:
+    console.log('commands: validate | status | next [n] | show <id> | start <id> | set <id> <status> | done <id> | checkpoint <id> | trace | graph | calibrate | usage [n]');
+}

@@ -1,2 +1,107 @@
-# sweet
-SoftWare Engineer Execution Toolkit - Claude Code Plugin Skill
+# sweet: Software Engineer Execution Toolkit
+
+A Claude Code plugin that takes a project from idea to production through a conversation. You and Claude agree on the words, the requirements, the architecture and the plan before code gets written. After that, the build runs in small, token-budgeted tasks at the level of automation you pick.
+
+## Install
+
+```
+/plugin marketplace add <path-or-git-url-of-this-repo>
+/plugin install sweet@sweet
+```
+
+Runtimes, with no third-party packages anywhere:
+
+| Part | Linux, macOS | Windows |
+|---|---|---|
+| Hooks (session brief, token notices) | sh + awk | Node.js if installed, else PowerShell (5.1 or 7) |
+| plan.js, licenses.js, help.js | Node.js 18+ | Node.js 18+ |
+
+When a runtime is missing, the session brief says what to install, and the commands still work by reading the files directly.
+Hooks run through Git Bash on Windows (Claude Code's default when Git for Windows is installed).
+
+## Commands
+
+| Command | Use it to |
+|---|---|
+| /sweet:guide | find out where you are and pick the next step from a menu (start here) |
+| /sweet:help [topic\|all] | list commands or explain a topic |
+| /sweet:setup | choose methodology, vocabulary, tracker, automation level, budget, license policy |
+| /sweet:discover | get interviewed about the idea; produces `.sweet/prd.md` |
+| /sweet:prototype | build a throwaway mockup or spike to settle a question |
+| /sweet:design | agree stack, architecture, UI and UX, security, cost; produces architecture.md and ADRs |
+| /sweet:decide | record or look up a decision (ADR) |
+| /sweet:plan | break the work into traced, token-sized tasks in plan.yaml |
+| /sweet:build | build tasks at L0 (advise) to L4 (unattended) |
+| /sweet:review | run spec, code, security, license and test gates |
+| /sweet:ship | readiness checklist, release notes, deploy, rollback plan |
+| /sweet:status | progress, ready and blocked work, traceability, graph |
+| /sweet:sync | push and pull items with GitHub, GitLab, Jira, Linear and others |
+| /sweet:learn | retro that proposes updates to standards and estimates |
+
+## What lands in your repo
+
+```
+.sweet/
+  config.yaml          every setting, editable by hand
+  glossary.md          one meaning per term
+  prd.md               requirements R-n / NFR-n with acceptance criteria
+  architecture.md      stack, components, interfaces, cost model
+  decisions/           ADR-n files
+  plan.yaml            tasks with deps, token estimates, context packs, tracker links
+  coding_standards.md  rules builders follow, grown by /sweet:learn
+  prototypes/          throwaway experiments
+  state/               active task, handoffs, status history (history.jsonl)
+  metrics/             real context sizes per session, for estimate calibration
+```
+
+## Token budget enforcement
+
+The ceiling is advisory and never blocks work. A hook totals the main session's uncached input and output tokens from the transcript after each tool call:
+
+- at `warn_at` (70%) Claude gets one notice to narrow its reads,
+- at `checkpoint_at` (85%) it suggests a checkpoint and a fresh session,
+- past 100% it tells you that continuing is fine but effectiveness may drop and error rates may rise.
+
+Each task's estimate counts every slice (orient, implement, test, review, fix, overhead) and `plan.js validate` warns about tasks that are too large. Thresholds and the measure live in `budget` in config.yaml.
+
+Compaction does not reset the count. `/sweet:status usage` shows the totals for each session.
+
+## Individual and team use
+
+`team.mode: team` gives each person initials in a git-ignored `.sweet/local.yaml`. New ids carry those initials (T-AB-7, Q-AB-3), each epic gets its own plan file in `.sweet/plan/`, append-only logs use git's union merge, and personal state stays out of git. Together these keep merge conflicts rare.
+
+## Git and CI
+
+Conventional Commits that cite ids (`feat(T-4): add login form`, footer `Refs: T-4, R-2`), with a branch per task. At L2 and above, each task opens a pull or merge request (`git.open_pr`), and Claude never merges one without your go-ahead. CI pipeline generation is off by default. Turn it on in setup with `ci.provider` and `ci.generate`, and L4 batch reviews will read the CI results.
+
+## Estimates
+
+Hours come from token estimates (`estimates.hours_per_100k_tokens`, default 2). After a few finished tasks, `plan.js calibrate` measures your real rate from the status history.
+
+## Scripts
+
+```
+node scripts/plan.js validate|status|next [n]|show <id>|start <id>|set <id> <status>|done <id>|checkpoint <id>|trace|graph|calibrate|usage [n]
+node scripts/licenses.js [--stdin]
+node scripts/help.js [topic|all]
+```
+
+## Testing sweet
+
+```
+node --test tests/*.test.js      # fast: YAML reader, plan.js, hooks in every installed runtime, help
+claude plugin eval .             # model-graded scenarios in evals/ (makes real model calls)
+```
+
+The hook tests run the same transcript through the Node, sh + awk and PowerShell versions, so the three stay in step.
+
+## Design notes
+
+- Only /sweet:guide can be picked up automatically. The other skills run on their slash command only, so their text costs nothing until used.
+- Shared rules sit in `references/` and load on demand.
+- Reviewer agents return a fixed one-line-per-finding format to keep gate cost low.
+- The plugin itself has no third-party dependencies.
+
+## License
+
+CC0 1.0 Universal (public domain dedication). See LICENSE.

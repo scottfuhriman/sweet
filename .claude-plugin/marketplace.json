@@ -1,0 +1,12 @@
+{
+  "name": "sweet",
+  "owner": { "name": "sweet maintainers" },
+  "description": "sweet: Software Engineer Execution Toolkit for Claude Code.",
+  "plugins": [
+    {
+      "name": "sweet",
+      "source": "./",
+      "description": "Idea to production workflow: discover, prototype, design, plan, build, review, ship, learn."
+    }
+  ]
+}

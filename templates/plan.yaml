@@ -1,0 +1,30 @@
+# sweet build plan. Validate with: node <plugin>/scripts/plan.js validate
+# Rules: "id" is the first key of every item. Statuses: todo doing review done blocked dropped.
+# Containers (epic, feature, milestone) group tasks. Everything else is a buildable task.
+version: 1
+items:
+  - id: E-1
+    type: epic
+    title: Example epic
+    reqs: [R-1]
+    status: todo
+
+  - id: T-1
+    type: task
+    parent: E-1
+    title: Example task
+    priority: must
+    status: todo
+    reqs: [R-1]
+    deps: []
+    # Token slices, all of which must fit under budget.ceiling_tokens * task_max_ratio
+    estimate: {orient: 15000, implement: 25000, test: 15000, review: 20000, fix: 10000, overhead: 15000}
+    # Context pack: the only things a fresh builder needs to read
+    context:
+      read: [.sweet/architecture.md#interfaces]
+      files: [src/example.ts]
+      interfaces: []
+      notes: ""
+    acceptance:
+      - Given ... when ... then ...
+    tracker: {id: "", url: ""}

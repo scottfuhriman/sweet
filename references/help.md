@@ -1,0 +1,171 @@
+# sweet help
+
+## overview
+keywords: start, intro, about, sweet, what
+sweet (Software Engineer Execution Toolkit) takes a project from idea to production through a conversation.
+You and Claude agree on words, requirements, architecture and plan first. Then the work is built in small,
+traceable tasks at the automation level you choose. Everything is stored as plain files in `.sweet/`.
+Start with /sweet:guide. Type /sweet in the prompt to see every command. /sweet:help <topic> for details.
+Topics: workflow, commands, setup, discover, answers, prototype, design, decide, plan, build, automation, budget, estimates, gates, licenses, methodology, vocabulary, tracker, team, git, ci, files, scripts, config, testing, troubleshooting.
+
+## workflow
+keywords: phases, steps, order, lifecycle, sdlc
+1 setup > 2 discover > (prototype any time) > 3 design > 4 plan > 5 build (review runs inside) > 6 ship > 7 learn, then repeat from discover for the next increment.
+Phases can be skipped; /sweet:guide tells you what is missing and offers a light pass.
+Existing code: /sweet:guide offers a short survey of the codebase instead of a full design phase.
+
+## commands
+keywords: list, slash, menu
+/sweet:guide [next|<phase>]     where you are, what to do next
+/sweet:help [topic|all]         this help
+/sweet:setup [section]          methodology, vocabulary, tracker, automation, budget, licenses, scripting, stack
+/sweet:discover [idea|area|revise Q-n|overview]   interview, answer log, prd.md
+/sweet:prototype <question>     throwaway mockup or spike
+/sweet:design [area]            stack, architecture, UI/UX, security, cost, ADRs
+/sweet:decide <decision>|list|ADR-n   record or find decisions
+/sweet:plan [ids]               token-sized, traced tasks in plan.yaml
+/sweet:build [id|next|batch] [--level Ln]   build at L0 to L4
+/sweet:review [id|range|staged] spec, code, security, license, test gates
+/sweet:ship [version]           readiness, release notes, deploy, rollback
+/sweet:status [trace|graph|id]  progress and traceability
+/sweet:sync [push|pull|id] [--dry-run]   tracker sync
+/sweet:learn [batch|release]    retro, standards and estimate updates
+
+## setup
+keywords: configure, init, install, settings
+/sweet:setup asks in short rounds: experience level, project, methodology and vocabulary, tracker, automation level,
+token budget, license policy, dependency budget, scripting language, your usual stack, cost ceilings.
+Rerun one part with /sweet:setup <section>, or edit .sweet/config.yaml directly.
+
+## discover
+keywords: interview, questions, interrogation, requirements, prd, ideation
+Claude starts with you and your idea (who you are, how you describe it, what you want to accomplish), then works through
+problem, users, outcome, scope, features, data, security, UX, UI, performance, operations, cost, licenses, integrations and risks.
+After the last area it loops back with deeper follow-ups built on your answers. Default depth is relentless: it keeps going until
+you say enough. Every few rounds it offers: keep going, move on, or stop for now.
+Requirements land in .sweet/prd.md as R-n and NFR-n with acceptance criteria.
+
+## answers
+keywords: revise, change, contradiction, overview, estimate, log
+Every answer is logged in .sweet/discovery/answers.md as Q-n with date, area and what it feeds.
+Change one with /sweet:discover revise Q-n (or edit the file). Old answers are kept and marked superseded.
+Conflicting answers, including ones from earlier sessions, are shown side by side with a recommended resolution,
+followed by a project overview with a time estimate and how the change moved it. /sweet:discover overview shows it any time.
+
+## prototype
+keywords: mockup, spike, poc, demo, ui
+/sweet:prototype <question> builds the cheapest thing that answers it: a clickable single-file HTML mockup, a small script,
+a performance spike, or diagrams of options. Lives in .sweet/prototypes/, is thrown away, and its outcome is recorded as a decision.
+
+## design
+keywords: architecture, stack, ui, ux, security, cost, data
+/sweet:design recommends and agrees the stack (your usual stack first), components, interfaces, data model, UI and UX,
+threat model, performance and operations, a hosting and token cost model, and every third-party dependency with its license.
+
+## decide
+keywords: adr, decision, record
+/sweet:decide writes ADR-n files in .sweet/decisions/. Any deviation from a documented decision gets an ADR.
+/sweet:decide list shows them all; /sweet:decide ADR-3 answers from one.
+
+## plan
+keywords: tasks, backlog, estimate, breakdown, dependencies
+/sweet:plan turns requirements into epics and tasks in .sweet/plan.yaml. Each task traces to requirements, lists dependencies,
+has acceptance criteria, a token estimate made of slices, and a context pack listing exactly what a builder must read.
+
+## build
+keywords: code, implement, execute, run
+/sweet:build picks the next ready task (or the one you name) and builds it at your automation level, tests first,
+then runs the review gates and commits with the task id. Interrupted work resumes from .sweet/state/handoff/.
+
+## automation
+keywords: levels, l0, l1, l2, l3, l4, unattended, parallel, autonomy
+L0 Advise: you code, Claude explains and reviews.
+L1 Pair: Claude codes in small steps, you approve each.
+L2 Task: Claude builds one task end to end, you approve at the gates.
+L3 Parallel: several builders in separate worktrees, you approve merges.
+L4 Unattended: a batch of N tasks without questions, then a checkpoint report and a retro that proposes improvements.
+Set with /sweet:setup automation, or per run: /sweet:build --level L2.
+
+## budget
+keywords: tokens, ceiling, context, 150k, limit, cost
+The ceiling (default 150000 uncached input plus output tokens per main session) is advisory and never blocks work.
+Notices at 70% and 85%, and past 100% a clear note that continuing is fine but quality may drop and errors may rise.
+Subagents are not counted. Compaction does not reset the count, so each session's full usage is kept.
+See per-session usage with /sweet:status usage. Settings: budget in config.yaml. Details: references/budget.md.
+
+## estimates
+keywords: hours, time, days, velocity, calibrate, schedule
+Hours come from token estimates at estimates.hours_per_100k_tokens (default 2, a rough guess). After 3 or more finished tasks,
+plan.js calibrate measures the real rate from status history and /sweet:learn offers to apply it.
+
+## team
+keywords: individual, solo, merge, conflicts, collaborate, members
+Set team.mode in setup. Team mode: each person sets their initials in .sweet/local.yaml (not committed), new ids carry them
+(T-AB-7, Q-AB-3), each epic gets its own file in .sweet/plan/, append-only logs use git's union merge, and personal state
+(active task, budget state, metrics) is git-ignored. Individual mode keeps one plan.yaml.
+
+## git
+keywords: commits, conventional, branch, pr, pull request, merge request
+Conventional Commits with ids: feat(T-4): add login form, footer Refs: T-4, R-2. A branch per task from git.branch_pattern.
+At L2 and above with git.open_pr: true, each task gets a pull or merge request with acceptance criteria and gate results.
+Claude does not merge without your say-so.
+
+## ci
+keywords: pipeline, github actions, gitlab ci, azure pipelines, continuous integration
+Off by default. Choose ci.provider and ci.generate in setup. When enabled, design adds a plan item to create the pipeline,
+and L4 batch reviews read its results for the batch's pull requests.
+
+## testing
+keywords: tests, evals, quality of sweet, regression
+sweet tests itself two ways: node --test tests/ runs fast script tests (YAML reader, plan.js, hooks in all three runtimes, help),
+and claude plugin eval . runs model-graded scenarios in evals/ that check the skills behave as described.
+
+## gates
+keywords: review, quality, tests, lint, security
+Gates: tests, lint, spec review, code review, security review (secure coding and vulnerability risk), license, dependencies.
+The three review agents run in parallel and return one line per finding. Configure in quality.gates.
+
+## licenses
+keywords: license, spdx, dependency, oss, scan
+License checks are best effort with the tools your OS and toolchain already have. npm is scanned directly; other ecosystems
+use an installed tool or package metadata. What could not be checked is reported as a warning. Policy: licenses in config.yaml.
+
+## methodology
+keywords: agile, scrum, kanban, lean, xp, fdd, rad, process
+Choose in setup: spec-incremental (default), lean, agile, scrum, kanban, xp, fdd, rad. The choice sets hierarchy, id prefixes,
+cadence and practices. Table: references/profiles.md.
+
+## vocabulary
+keywords: terms, words, naming, glossary, nomenclature
+Your methodology profile sets the work item words (epic, story, card, pitch...). custom_terms in config.yaml overrides them.
+.sweet/glossary.md holds one meaning per domain term, used in code, docs and tickets.
+
+## tracker
+keywords: github, gitlab, jira, linear, azure, sync, issues
+/sweet:sync pushes and pulls with GitHub, GitLab, Jira, Linear, Azure DevOps or local only, using each tool's own words.
+It always shows a dry run first. plan.yaml owns scope, the tracker owns comments and assignees.
+
+## files
+keywords: state, folder, .sweet, where
+.sweet/config.yaml settings | discovery/answers.md answer log | prd.md requirements | architecture.md design |
+decisions/ ADRs | plan.yaml tasks | glossary.md terms | coding_standards.md rules | prototypes/ experiments |
+state/ active task, handoffs, history.jsonl | metrics/ token usage per session.
+
+## scripts
+keywords: plan.js, licenses.js, cli, node
+node <root>/scripts/plan.js validate|status|next [n]|show <id>|start <id>|set <id> <status>|done <id>|checkpoint <id>|trace|graph|calibrate|usage [n]
+Hooks: hooks/run.sh picks sh + awk on Linux and macOS, Node or else PowerShell on Windows.
+node <root>/scripts/licenses.js [--stdin]
+node <root>/scripts/help.js [topic|all]
+
+## config
+keywords: yaml, edit, settings, options
+.sweet/config.yaml is plain YAML (maps, lists, scalars). Edit it by hand or with /sweet:setup <section>.
+Sections: user, project, methodology, tracker, automation, budget, quality, licenses, dependencies, cost, scripting, stack, interrogation.
+
+## troubleshooting
+keywords: error, broken, problem, help, fix
+State error at session start: run /sweet:status, then node <root>/scripts/plan.js validate.
+YAML parse errors give a line number; plan.yaml items must start with "- id:".
+No session brief: hooks need sh + awk (Linux, macOS) or Node or PowerShell (Windows); the brief says what is missing.
+Turn budget notices off with budget.enforce: false.
