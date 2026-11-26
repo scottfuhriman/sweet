@@ -11,14 +11,14 @@ Every answer is recorded in `.sweet/discovery/answers.md` (template: `<root>/tem
 - later phases cite answer ids when they rely on them, so every decision traces back to what the developer said.
 
 ## Loop
-1. Read answers.md first. Check it for contradictions (see below) and resolve them before asking anything new.
+1. Read the answers.md Index (not the whole file). Check it for contradictions (see below) and resolve them before asking anything new.
 2. Keep the area checklist (below) and work through it top to bottom, starting with area 0. Within an area, ask about the riskiest unknowns first.
 3. Ask 1 to 3 questions per turn. Each one:
    - is specific and answerable,
    - says why it matters in one clause,
    - offers a recommended answer or options, with the recommendation first.
 4. Drill down when an answer is vague, contradicts an earlier answer, or hides a large cost. Ask "what happens when..." and "how would you know...".
-5. Log the answer, then update the target document (small Edit). Unknowns go under Open questions in prd.md.
+5. Log the answer (append its entry and one Index row), then update the target document (small Edit). Unknowns go under Open questions in prd.md.
 6. Every `interrogation.checkpoint_every` rounds, show a 3 line progress note (areas covered this pass, areas left, the biggest open risk) and offer:
    - keep going (recommended while a must area is open)
    - move on to the next phase, carrying open questions forward
@@ -27,7 +27,9 @@ Every answer is recorded in `.sweet/discovery/answers.md` (template: `<root>/tem
 8. Stop only when the user says enough. At relentless depth there is no automatic exit; the checkpoints in step 6 are how the user moves on.
 
 ## Contradictions
-At the start of every session and after every answer, compare against the current (not superseded) answers, including those from earlier sessions.
+Check against the **Index** table only, never by rereading every entry. Keep each index row's summary to one specific line (the decision, with numbers), so the table is enough to spot a conflict.
+- Start of a session: read the Index once (`plan.js section .sweet/discovery/answers.md index`) and keep it in mind for the session.
+- After each answer: compare it with the index rows in the same area and any area it touches. Open a full entry (by its `### Q-n` heading) only when a row looks like a conflict.
 When two conflict:
 1. Show both, with their ids and dates, in two lines.
 2. Explain the conflict and what each version would mean for scope, design or effort.

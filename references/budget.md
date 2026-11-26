@@ -5,8 +5,9 @@
 Past it, Claude says so plainly: continuing is fine, but effectiveness may drop and error rates may rise.
 
 ## What is counted
-`budget.measure: uncached` (default): input plus output tokens summed over the main session, excluding cached tokens (cache reads and cache writes).
-`budget.measure: context`: the size of the context window on the latest turn, cached tokens included.
+Two numbers, both from the main session's transcript:
+- **Context size**: the window on the latest turn (input, output and cached tokens). Quality depends on this, so the notices follow it. After a compaction it drops and the notices rearm.
+- **Session total**: uncached input plus output tokens summed over the session. This is spend; compaction never resets it. Shown in every notice and in `/sweet:status usage`.
 Subagents are not visible to the main session's transcript, so they are not counted. Keep their briefs narrow instead.
 
 ## Slices (all count toward a task estimate)
@@ -23,7 +24,7 @@ Heuristics: ~10 tokens per line of code read, ~15 per line written including rea
 `plan.js validate` warns (does not fail) when a task is over `ceiling_tokens * task_max_ratio`.
 
 ## Calibration
-The Stop hook appends session totals to `.sweet/metrics/usage.jsonl` with the active task id.
+The Stop hook keeps one small file per session in `.sweet/metrics/sessions/` with both numbers and the active task id.
 /sweet:learn compares estimates with actuals and proposes new slice defaults when the error exceeds 25%.
 
 ## Notices (PostToolUse hook, one per threshold per session)

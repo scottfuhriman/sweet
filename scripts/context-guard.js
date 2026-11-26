@@ -2,14 +2,12 @@
 'use strict';
 // Token budget advisor, run as a Claude Code hook. It never blocks or denies anything.
 //   post : add one short notice to Claude's context each time a new threshold is crossed
-//   stop : append the session's token count to .sweet/metrics/usage.jsonl for estimate calibration
-// Measure (budget.measure):
-//   uncached (default): running total of input_tokens + output_tokens over the main session,
-//                       cached tokens (cache reads and cache writes) excluded
-//   context           : size of the context window on the latest turn, cached tokens included
-// Subagent (sidechain) entries are ignored. The transcript is read incrementally from the
-// last offset, so each call only parses the lines added since the previous call.
-// Exits silently when the project has no .sweet/ folder.
+//   stop : write the session's totals to .sweet/metrics/sessions/<session>.json
+// Two numbers are tracked from the main-session transcript (subagent entries are ignored):
+//   window : context size on the latest turn (input + output + cache reads + cache writes).
+//            Drives the quality notices, so they rearm after a compaction shrinks the context.
+//   total  : running sum of uncached input + output tokens. Session spend; never resets.
+// The transcript is read incrementally from the last offset. State is shared with hook.sh and hook.ps1.
 const fs = require('fs');
 const path = require('path');
 const { findRoot, load, readJson, readStdin } = require('./lib/state');
@@ -24,7 +22,7 @@ const { dir, config } = load(root);
 const b = config.budget;
 if (b.enforce === false) process.exit(0);
 
-// state shared with hook.sh and hook.ps1: one line "offset total lastId lastVal window level"
+// state line: "offset total lastId lastVal window level"
 const key = input.session_id || 'default';
 const stateFile = path.join(dir, 'state', 'guard', `${key}.env`);
 const s = { offset: 0, total: 0, lastId: null, lastVal: 0, window: 0, level: 0 };
@@ -64,8 +62,7 @@ function scan(file) {
 
 scan(input.transcript_path);
 const ceiling = Number(b.ceiling_tokens) || 150000;
-const tokens = b.measure === 'context' ? s.window : s.total;
-const ratio = tokens / ceiling;
+const ratio = s.window / ceiling;
 const pct = Math.round(ratio * 100);
 const active = readJson(path.join(dir, 'state', 'active-task.json'), null);
 const taskId = active && active.id;
@@ -77,12 +74,14 @@ function save() {
 
 if (mode === 'stop') {
   save();
-  if (tokens > 0) {
-    const f = path.join(dir, 'metrics', 'usage.jsonl');
+  if (s.total > 0) {
+    const f = path.join(dir, 'metrics', 'sessions', `${key}.json`);
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.appendFileSync(f, JSON.stringify({
-      ts: new Date().toISOString(), session: input.session_id, task: taskId || null,
-      uncached_tokens: s.total, context_tokens: s.window,
+    let first = null;
+    try { first = JSON.parse(fs.readFileSync(f, 'utf8')).started; } catch { /* new session */ }
+    const now = new Date().toISOString();
+    fs.writeFileSync(f, JSON.stringify({
+      session: key, started: first || now, ts: now, task: taskId || null, uncached_tokens: s.total, context_tokens: s.window,
     }) + '\n');
   }
   process.exit(0);
@@ -92,20 +91,21 @@ if (mode === 'stop') {
 const level = ratio >= 1 ? 3 + Math.floor((ratio - 1) / 0.1)
   : ratio >= b.checkpoint_at ? 2 : ratio >= b.warn_at ? 1 : 0;
 const notify = level > s.level;
-s.level = Math.max(s.level, level);
+s.level = level; // may drop after a compaction, so the notices rearm
 save();
 if (!notify) process.exit(0);
 
 const handoff = `.sweet/state/handoff/${taskId || 'session'}.md`;
+const spent = `Session total so far: ${s.total} uncached tokens.`;
 const tail = 'Tell the user this in one line, then follow their choice. Do not stop work on your own.';
 let msg;
 if (level === 1) {
-  msg = `sweet budget: ${tokens} of ${ceiling} tokens (${pct}%). Prefer targeted reads (grep, line ranges) and keep tool output small.`;
+  msg = `sweet budget: context ${s.window} of ${ceiling} tokens (${pct}%). ${spent} Prefer targeted reads (grep, line ranges, plan.js section) and keep tool output small.`;
 } else if (level === 2) {
-  msg = `sweet budget: ${pct}% of the ${ceiling} token ceiling. A good point to checkpoint is coming up: finish the current unit, run tests, ` +
+  msg = `sweet budget: context at ${pct}% of the ${ceiling} token ceiling. ${spent} A good point to checkpoint is coming up: finish the current unit, run tests, ` +
     `write ${handoff}, and offer to continue in a fresh session. ${tail}`;
 } else {
-  msg = `sweet budget: ${pct}% of the ${ceiling} token ceiling, past the limit. Continuing in this session is allowed, but effectiveness ` +
+  msg = `sweet budget: context at ${pct}% of the ${ceiling} token ceiling, past the limit. ${spent} Continuing in this session is allowed, but effectiveness ` +
     `may drop and error rates may rise as context grows. Recommend writing ${handoff} and resuming in a fresh session. ${tail}`;
 }
 process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: msg } }));

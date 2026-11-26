@@ -4,13 +4,19 @@ Configured in `quality.gates`. A gate passes, fails (blocking) or warns.
 
 | Gate | How | Blocks when |
 |---|---|---|
-| tests | `quality.test_command`, focused to the task first, then the full suite before merge | any failure; coverage under coverage_min |
-| lint | `quality.lint_command` (format, lint, type check) | errors |
+| tests | `quality.test_command` through `run-check.js`, focused to the task first, then the full suite before merge | any failure; coverage under coverage_min |
+| lint | `quality.lint_command` (format, lint, type check) through `run-check.js` | errors |
 | spec-review | spec-reviewer agent: diff against acceptance criteria, requirement ids, interfaces | a criterion unmet, an interface changed without ADR |
 | code-review | code-reviewer agent: correctness, simplicity, duplication, naming vs glossary, standards | correctness bugs; needless complexity rated high |
-| security-review | security-reviewer agent: secure coding and vulnerability risk | high or critical findings |
+| security-review | security-reviewer agent, only when `diff-risk.js` flags the change (auth, input, secrets, network, exec, manifests) or `quality.security_review: always` | high or critical findings |
 | license | best effort, see below | denied license found, or unknown when policy is deny |
 | deps | new direct dependency without a reason in an ADR; count over max_direct | either |
+
+## Cost controls
+- The diff is computed once by `diff-risk.js` and saved; reviewers read that file and the context pack, never run git themselves.
+- Changes of `quality.combined_review_max_lines` (default 40) or fewer get one `spec-code-reviewer` instead of two agents.
+- Reviewer models come from `models` in config (defaults: Sonnet for spec and code, the main model for security).
+- Every result is logged with `plan.js gate`, so /sweet:learn counts instead of rereading.
 
 ## Review output format (all reviewer agents)
 One line per finding, at most 10, most severe first:

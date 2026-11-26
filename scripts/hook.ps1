@@ -116,27 +116,33 @@ function Save-State { Set-Content -Path $sf -Value "$off $total $lastId $lastVal
 if ($Mode -eq 'stop') {
   Save-State
   if ($total -gt 0) {
-    New-Item -ItemType Directory -Force (Join-Path $D 'metrics') | Out-Null
-    $row = [ordered]@{ ts = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); session = $sid; task = $active; uncached_tokens = $total; context_tokens = $window }
-    Add-Content -Path (Join-Path $D 'metrics/usage.jsonl') -Value ($row | ConvertTo-Json -Compress) -Encoding utf8
+    $md = Join-Path $D 'metrics/sessions'
+    New-Item -ItemType Directory -Force $md | Out-Null
+    $mf = Join-Path $md "$sid.json"
+    $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $started = $now
+    if (Test-Path $mf) { try { $started = (Get-Content $mf -Raw | ConvertFrom-Json).started } catch {} }
+    $row = [ordered]@{ session = $sid; started = $started; ts = $now; task = $active; uncached_tokens = $total; context_tokens = $window }
+    [System.IO.File]::WriteAllText($mf, ($row | ConvertTo-Json -Compress) + "`n")
   }
   exit 0
 }
 
 $ceiling = [double](Get-Cfg 'budget' 'ceiling_tokens' '150000')
-$tokens = if ((Get-Cfg 'budget' 'measure' 'uncached') -eq 'context') { $window } else { $total }
-$ratio = $tokens / $ceiling
+$ratio = $window / $ceiling
 $pct = [int][math]::Floor($ratio * 100 + 0.5)
 $lv = if ($ratio -ge 1) { 3 + [int][math]::Floor(($ratio - 1) / 0.1) }
   elseif ($ratio -ge [double](Get-Cfg 'budget' 'checkpoint_at' '0.85')) { 2 }
   elseif ($ratio -ge [double](Get-Cfg 'budget' 'warn_at' '0.7')) { 1 } else { 0 }
-if ($lv -le $level) { Save-State; exit 0 }
-$level = $lv; Save-State
+$prev = $level
+$level = $lv; Save-State   # may drop after a compaction, so the notices rearm
+if ($lv -le $prev) { exit 0 }
 $h = ".sweet/state/handoff/$(if ($active) { $active } else { 'session' }).md"
+$spent = "Session total so far: $total uncached tokens."
 $tail = 'Tell the user this in one line, then follow their choice. Do not stop work on your own.'
 $ce = [long]$ceiling
 switch ($lv) {
-  1 { Out-Hook 'PostToolUse' "sweet budget: $tokens of $ce tokens ($pct%). Prefer targeted reads (grep, line ranges) and keep tool output small." }
-  2 { Out-Hook 'PostToolUse' "sweet budget: $pct% of the $ce token ceiling. A good point to checkpoint is coming up: finish the current unit, run tests, write $h, and offer to continue in a fresh session. $tail" }
-  default { Out-Hook 'PostToolUse' "sweet budget: $pct% of the $ce token ceiling, past the limit. Continuing in this session is allowed, but effectiveness may drop and error rates may rise as context grows. Recommend writing $h and resuming in a fresh session. $tail" }
+  1 { Out-Hook 'PostToolUse' "sweet budget: context $window of $ce tokens ($pct%). $spent Prefer targeted reads (grep, line ranges, plan.js section) and keep tool output small." }
+  2 { Out-Hook 'PostToolUse' "sweet budget: context at $pct% of the $ce token ceiling. $spent A good point to checkpoint is coming up: finish the current unit, run tests, write $h, and offer to continue in a fresh session. $tail" }
+  default { Out-Hook 'PostToolUse' "sweet budget: context at $pct% of the $ce token ceiling, past the limit. $spent Continuing in this session is allowed, but effectiveness may drop and error rates may rise as context grows. Recommend writing $h and resuming in a fresh session. $tail" }
 }

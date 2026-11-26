@@ -9,7 +9,6 @@ const DEFAULT_BUDGET = {
   warn_at: 0.7,
   checkpoint_at: 0.85,
   task_max_ratio: 0.8,
-  measure: 'uncached',
   enforce: true,
 };
 

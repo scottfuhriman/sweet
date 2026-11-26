@@ -22,27 +22,35 @@ for (const rt of runtimes) {
     const tp = path.join(cwd, 't.jsonl');
     const hook = (mode) => rt.exec(mode, JSON.stringify({ cwd, transcript_path: tp, session_id: 'abc' }));
 
-    // 40k uncached (cache reads ignored); the same message id twice counts once
-    fs.writeFileSync(tp, turn('msg_1', 10000, 500, 90000) + '\n' + turn('msg_1', 10000, 1000, 90000) + '\n' +
-      turn('msg_2', 29000, 0) + '\n' + turn('msg_x', 999999, 0, 0, { isSidechain: true }) + '\n');
+    // window = latest turn incl. cache; total = uncached input+output; the same message id twice counts once
+    const nl = '\n';
+    fs.writeFileSync(tp, turn('msg_1', 1000, 500, 30000) + nl + turn('msg_1', 1000, 1000, 30000) + nl +
+      turn('msg_x', 999999, 0, 0, { isSidechain: true }) + nl);
     assert.strictEqual(ctx(hook('post')), '', 'under warn_at: silent');
 
-    fs.appendFileSync(tp, turn('msg_3', 20000, 0) + '\n'); // 60k -> warn
-    assert.match(ctx(hook('post')), /^sweet budget: 60000 of 100000 tokens \(60%\)/);
+    fs.appendFileSync(tp, turn('msg_2', 2000, 0, 58000) + nl); // window 60k -> warn
+    assert.match(ctx(hook('post')), /^sweet budget: context 60000 of 100000 tokens \(60%\)\. Session total so far: 4000 uncached tokens\./);
     assert.strictEqual(ctx(hook('post')), '', 'same level twice: silent');
 
-    fs.appendFileSync(tp, turn('msg_4', 25000, 0) + '\n'); // 85k -> checkpoint
-    assert.match(ctx(hook('post')), /85% of the 100000 token ceiling\. A good point to checkpoint/);
+    fs.appendFileSync(tp, turn('msg_3', 1000, 0, 84000) + nl); // 85k -> checkpoint
+    assert.match(ctx(hook('post')), /context at 85% of the 100000 token ceiling\. Session total so far: 5000 .*A good point to checkpoint/);
 
-    fs.appendFileSync(tp, turn('msg_5', 30000, 0) + '\n{"partial'); // 115k -> past the limit; partial line ignored
+    fs.appendFileSync(tp, turn('msg_4', 1000, 0, 114000) + nl + '{"partial'); // 115k -> past the limit; partial line ignored
     const over = ctx(hook('post'));
-    assert.match(over, /115% .*past the limit\. Continuing in this session is allowed/);
+    assert.match(over, /115% .*past the limit\. Session total so far: 6000 .*Continuing in this session is allowed/);
     assert.doesNotMatch(over, /deny/);
 
+    // compaction: context shrinks, notices rearm, the session total keeps growing
+    fs.writeFileSync(tp, fs.readFileSync(tp, 'utf8').replace('{"partial', '') + turn('msg_5', 20000, 0, 0) + nl);
+    assert.strictEqual(ctx(hook('post')), '', 'after compaction: silent');
+    fs.appendFileSync(tp, turn('msg_6', 1000, 0, 59000) + nl);
+    assert.match(ctx(hook('post')), /context 60000 of 100000 .*Session total so far: 27000/);
+
     hook('stop');
-    const rows = fs.readFileSync(path.join(cwd, '.sweet/metrics/usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-    assert.strictEqual(rows[0].uncached_tokens, 115000);
-    assert.strictEqual(rows[0].session, 'abc');
+    const row = JSON.parse(fs.readFileSync(path.join(cwd, '.sweet/metrics/sessions/abc.json'), 'utf8'));
+    assert.strictEqual(row.uncached_tokens, 27000);
+    assert.strictEqual(row.context_tokens, 60000);
+    assert.strictEqual(row.session, 'abc');
   });
 
   test(`${rt.name}: session brief`, { skip: !rt.ok && `${rt.name} not installed` }, () => {
@@ -59,7 +67,18 @@ test('dispatcher degrades with install advice when no runtime is found', { skip:
   // empty PATH: no uname, node, awk or PowerShell can be found, only the shell itself (by absolute path)
   const shPath = run('sh', ['-c', 'command -v sh']).out.trim();
   const script = path.join(PLUGIN, 'hooks', 'run.sh').replace(/\\/g, '/');
-  const r = run('sh', ['-c', `PATH=/nonexistent "${shPath}" "${script}" brief </dev/null`]);
+  const r = run('sh', ['-c', `SWEET_HOOK_ALWAYS=1 PATH=/nonexistent "${shPath}" "${script}" brief </dev/null`]);
   assert.match(r.out, /hooks are off because .* was not found/);
   assert.strictEqual(r.code, 0);
+});
+
+test('dispatcher is silent and fast in a project without .sweet', { skip: !has('sh') && 'sh not installed' }, () => {
+  const os = require('os');
+  const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'plain-'));
+  const script = path.join(PLUGIN, 'hooks', 'run.sh').split(path.sep).join('/');
+  for (const mode of ['brief', 'post', 'stop']) {
+    const r = run('sh', [script, mode], { cwd: plain, input: '{}' });
+    assert.strictEqual(r.out, '');
+    assert.strictEqual(r.code, 0);
+  }
 });

@@ -54,9 +54,17 @@ automation:
     stop_on_gate_failure: true
     max_fix_attempts: 2
 
+models:                      # model per agent role: sonnet | opus | haiku | inherit (the session's model)
+  task-builder: sonnet
+  spec-reviewer: sonnet
+  code-reviewer: sonnet
+  spec-code-reviewer: sonnet
+  security-reviewer: inherit
+  # discovery, design and planning run in the main session on whatever model you chose
+
 budget:
-  ceiling_tokens: 150000     # advisory ceiling per main session; past it, quality may drop. Never blocks.
-  measure: uncached          # uncached: input + output tokens summed over the session | context: window size incl. cache
+  ceiling_tokens: 150000     # advisory context ceiling; past it, quality may drop. Never blocks.
+  # quality notices follow the context size; each notice also shows the session's uncached total (never reset)
   warn_at: 0.70
   checkpoint_at: 0.85        # suggest a handoff and fresh session
   task_max_ratio: 0.80       # plan.js warns when a task estimate exceeds this share of the ceiling
@@ -65,6 +73,8 @@ budget:
 quality:
   gates: [tests, lint, spec-review, code-review, security-review, license, deps]
   coverage_min: 0
+  security_review: auto      # auto: only when diff-risk.js flags the change | always
+  combined_review_max_lines: 40   # changes this small get one spec+code reviewer
   test_command: ""
   lint_command: ""
 

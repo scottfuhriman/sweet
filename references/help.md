@@ -87,11 +87,11 @@ L4 Unattended: a batch of N tasks without questions, then a checkpoint report an
 Set with /sweet:setup automation, or per run: /sweet:build --level L2.
 
 ## budget
-keywords: tokens, ceiling, context, 150k, limit, cost
-The ceiling (default 150000 uncached input plus output tokens per main session) is advisory and never blocks work.
-Notices at 70% and 85%, and past 100% a clear note that continuing is fine but quality may drop and errors may rise.
-Subagents are not counted. Compaction does not reset the count, so each session's full usage is kept.
-See per-session usage with /sweet:status usage. Settings: budget in config.yaml. Details: references/budget.md.
+keywords: tokens, ceiling, context, 150k, limit, cost, usage
+The ceiling (default 150000) is advisory and never blocks work. Quality notices follow the context size: 70%, 85%, and past 100%
+a clear note that continuing is fine but quality may drop and errors may rise. After a compaction they rearm.
+Every notice also shows the session's uncached input plus output total, which compaction never resets.
+/sweet:status usage lists totals per session. Subagents are not counted. Settings: budget in config.yaml.
 
 ## estimates
 keywords: hours, time, days, velocity, calibrate, schedule
@@ -121,9 +121,12 @@ sweet tests itself two ways: node --test tests/ runs fast script tests (YAML rea
 and claude plugin eval . runs model-graded scenarios in evals/ that check the skills behave as described.
 
 ## gates
-keywords: review, quality, tests, lint, security
+keywords: review, quality, tests, lint, security, reviewers, models
 Gates: tests, lint, spec review, code review, security review (secure coding and vulnerability risk), license, dependencies.
-The three review agents run in parallel and return one line per finding. Configure in quality.gates.
+diff-risk.js computes the diff once and picks reviews by risk: small changes get one combined spec and code reviewer,
+security review runs when the change touches auth, input, secrets, network, exec or dependency manifests.
+Reviewers run on the models in config (models section; defaults Sonnet, security on your session model).
+Results are logged with plan.js gate, and test output goes through run-check.js so only failures come back.
 
 ## licenses
 keywords: license, spdx, dependency, oss, scan
@@ -149,11 +152,13 @@ It always shows a dry run first. plan.yaml owns scope, the tracker owns comments
 keywords: state, folder, .sweet, where
 .sweet/config.yaml settings | discovery/answers.md answer log | prd.md requirements | architecture.md design |
 decisions/ ADRs | plan.yaml tasks | glossary.md terms | coding_standards.md rules | prototypes/ experiments |
-state/ active task, handoffs, history.jsonl | metrics/ token usage per session.
+state/ active task, handoffs, history.jsonl | metrics/sessions/ token usage per session | state/packs/ context packs | state/diffs/ saved diffs | state/gates.jsonl gate results.
 
 ## scripts
 keywords: plan.js, licenses.js, cli, node
-node <root>/scripts/plan.js validate|status|next [n]|show <id>|start <id>|set <id> <status>|done <id>|checkpoint <id>|trace|graph|calibrate|usage [n]
+node <root>/scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id>|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate <id> <gate> <verdict> [cats]|gates [id]|trace|graph|calibrate|usage [n]
+node <root>/scripts/run-check.js -- <test or lint command>     failures and a short tail only
+node <root>/scripts/diff-risk.js <id> [range|--staged]          saved diff plus which reviews to run
 Hooks: hooks/run.sh picks sh + awk on Linux and macOS, Node or else PowerShell on Windows.
 node <root>/scripts/licenses.js [--stdin]
 node <root>/scripts/help.js [topic|all]

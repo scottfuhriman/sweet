@@ -1,19 +1,22 @@
 ---
 name: review
-description: Run the multi-agent quality gates (spec, code, security, license, dependencies, tests, lint) on a task, a diff range or the current changes.
+description: Run the quality gates (tests, lint, spec, code, security, license, dependencies) on a task, a diff range or the current changes, choosing reviews by risk.
 argument-hint: "[task id | git range | staged]"
 disable-model-invocation: true
 ---
 
 # sweet review
 
-Read `<root>/references/gates.md`.
+Read `<root>/references/gates.md` if not read this session.
 
-1. Resolve the target: a task id (diff since its start commit, or uncommitted changes), a git range, or staged changes. Get the task JSON with `plan.js show <id>` when there is one.
-2. Run the configured `quality.gates`:
-   - tests and lint: run the commands from config, capture only the summary and the failures.
-   - spec-review, code-review, security-review: launch the three agents in one message so they run in parallel. Each brief: task JSON (or "no task"), the diff command to run, paths of coding_standards.md, glossary.md and the relevant ADRs. Nothing else.
-   - license and deps: when a dependency manifest changed, run the best-effort license scan from gates.md and report what could not be checked.
-3. Merge results into one table: gate, verdict, blocking count, top finding. Then list blocking findings in the gate line format.
-4. Offer: fix blocking findings now (builder or main session per automation level), accept warnings, or log a deliberate exception as an ADR.
-5. If the task passes, and the user agrees, `plan.js set <id> review` or `done`.
+1. Prepare once:
+   - `node "<root>/scripts/diff-risk.js" <id|adhoc> [range|--staged]` saves the diff to `.sweet/state/diffs/<id>.diff` and returns which review gates this change needs and why.
+   - With a task id: `node "<root>/scripts/plan.js" pack <id> > .sweet/state/packs/<id>.md` (create the folder if missing).
+2. Run checks through the compact runner: `node "<root>/scripts/run-check.js" -- <quality.test_command>`, same for `lint_command`.
+3. Launch the review agents that diff-risk listed, all in one message so they run in parallel. Model per agent: `models.<agent>` in config when set, else the agent's default. Each brief is only: the pack path, the diff path, for security the flag reasons. Do not paste file contents into briefs.
+   - `spec-code-reviewer` for small diffs, else `spec-reviewer` and `code-reviewer`; `security-reviewer` only when flagged (or `quality.security_review: always`).
+   - license and deps gates: the best-effort license scan from gates.md.
+   Mention skipped gates in one line with the reason, so the user can ask for them.
+4. Record each result: `plan.js gate <id> <gate> <pass|fail|warn> [finding categories]`.
+5. Show one table: gate, verdict, blocking count, top finding. Then the blocking findings in the gate line format.
+6. Offer: fix blocking findings now, accept warnings, or log a deliberate exception as an ADR. If everything passes and the user agrees, `plan.js set <id> review` or `done`.

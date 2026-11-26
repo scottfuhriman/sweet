@@ -12,17 +12,26 @@
 //   checkpoint <id>       keep status, clear active task, note that a handoff exists
 //   trace                 requirement -> tasks -> status table
 //   graph                 mermaid dependency graph
+//   pack <id>             the task plus only the document sections it references (builder and reviewer input)
+//   section <file> <h>    one markdown section by heading
+//   next --parallel <n>   up to n ready tasks whose context.files do not overlap (for L3 and L4)
+//   gate <id> <gate> <pass|fail|warn> [categories]   record a gate result in state/gates.jsonl
+//   gates [id]            gate result summary (for /sweet:learn)
+//   calibrate             measured hours per 100k tokens from history
+//   usage [n]             token totals per session
 // Status edits rewrite only the status line, so comments and layout survive.
 const fs = require('fs');
 const path = require('path');
 const { findRoot, load, loadPlan, writeJson } = require('./lib/state');
 const { STATUSES, isTask, estimateTotal, readyItems } = require('./lib/plan-model');
+const { section, resolve } = require('./lib/sections');
 
-const [cmd, a1, a2] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const [cmd, a1, a2] = argv;
 const root = findRoot();
 if (!root) die('no .sweet/ folder found. Run /sweet:setup first.');
 const { dir, config } = load(root);
-const plan = ['usage', 'help'].includes(cmd) ? { items: [] } : loadPlan(dir);
+const plan = ['usage', 'help', 'section', 'gate', 'gates'].includes(cmd) ? { items: [] } : loadPlan(dir);
 if (!plan) die('no .sweet/plan.yaml yet. Run /sweet:plan first.');
 const est = config.estimates || {};
 const hoursPer100k = Number(est.hours_per_100k_tokens) || 2;
@@ -74,6 +83,22 @@ function reqIds() {
   } catch { return new Set(); }
 }
 
+// R-n bullets in prd.md with no "Acceptance" line before the next requirement or heading
+function reqsWithoutAcceptance() {
+  let lines;
+  try { lines = fs.readFileSync(path.join(dir, 'prd.md'), 'utf8').split(/\r?\n/); } catch { return []; }
+  const out = [];
+  let cur = null, ok = false;
+  const close = () => { if (cur && !ok) out.push(cur); };
+  for (const l of lines) {
+    const m = l.match(/^\s*[-*]\s+\**(R-\d+)\**/);
+    if (m || /^#/.test(l)) { close(); cur = m ? m[1] : null; ok = false; if (m && /\(dropped\)/i.test(l)) cur = null; continue; }
+    if (cur && /acceptance|given .* when .* then/i.test(l)) ok = true;
+  }
+  close();
+  return out;
+}
+
 function validate() {
   const errs = [], warns = [];
   const seen = new Set();
@@ -94,10 +119,18 @@ function validate() {
       const est = estimateTotal(t);
       if (!est) warns.push(`${id}: no token estimate`);
       else if (est > max) warns.push(`${id}: estimate ${est} is over the advised task size ${max}; consider splitting (larger tasks risk lower quality)`);
-      if (!(t.acceptance || []).length) warns.push(`${id}: no acceptance criteria`);
+      const acc = t.acceptance || [];
+      if (!acc.length) warns.push(`${id}: no acceptance criteria`);
+      else if (acc.length > 6) warns.push(`${id}: ${acc.length} acceptance criteria; more than 6 usually means the task should be split`);
       if (!(t.reqs || []).length) warns.push(`${id}: not traced to a requirement`);
+      for (const ref of (t.context && t.context.read) || []) {
+        const r = resolve(root, ref);
+        if (r.missing) warns.push(`${id}: context.read ${ref} does not exist`);
+        else if (r.error) warns.push(`${id}: context.read ${ref}: ${r.error}`);
+      }
     }
   }
+  for (const r of reqsWithoutAcceptance()) warns.push(`${r}: no acceptance criteria in prd.md`);
   // cycle check (iterative DFS)
   const state = new Map();
   for (const t of items) {
@@ -147,8 +180,82 @@ switch (cmd) {
   case 'validate': validate(); break;
   case 'status': status(); break;
   case 'next': {
-    const n = Number(a1) || 1;
-    for (const t of readyItems(plan).slice(0, n)) console.log(`${t.id}\t${estimateTotal(t)}\t${t.title}`);
+    const parallel = a1 === '--parallel';
+    const n = Number(parallel ? a2 : a1) || 1;
+    let pick = readyItems(plan);
+    if (parallel) {
+      // greedy: keep a task only if none of its files is already claimed by a picked task
+      const claimed = new Set(), out = [];
+      for (const t of pick) {
+        const files = ((t.context && t.context.files) || []).map((f) => String(f).toLowerCase());
+        if (files.some((f) => claimed.has(f))) continue;
+        files.forEach((f) => claimed.add(f));
+        out.push(t);
+        if (out.length >= n) break;
+      }
+      pick = out;
+    }
+    for (const t of pick.slice(0, n)) console.log(`${t.id}\t${estimateTotal(t)}\t${t.title}`);
+    break;
+  }
+  case 'pack': {
+    // Everything a fresh builder or reviewer needs, nothing more.
+    const t = need(a1);
+    const ctx = t.context || {};
+    const out = [`# Context pack ${t.id}: ${t.title}`, '', '## Task', '```json', JSON.stringify(t, null, 1), '```'];
+    for (const ref of ctx.read || []) {
+      const r = resolve(root, ref);
+      out.push('', `## ${ref}`);
+      if (r.missing) out.push('(file not found)');
+      else if (r.body) out.push(r.body);
+      else out.push(r.error || r.note || '', ...(r.outline || []));
+    }
+    const std = resolve(root, '.sweet/coding_standards.md#project-rules');
+    if (std.body && std.body.split('\n').length > 1) out.push('', '## Coding standards (project rules)', std.body.split('\n').slice(1).join('\n'));
+    try {
+      // glossary rows whose term appears in the task text
+      const text = JSON.stringify([t.title, t.acceptance, ctx.notes]).toLowerCase();
+      const rows = fs.readFileSync(path.join(dir, 'glossary.md'), 'utf8').split(/\r?\n/)
+        .filter((l) => /^\|/.test(l) && !/^\|\s*(term|-)/i.test(l))
+        .filter((l) => { const term = l.split('|')[1].trim().toLowerCase(); return term && text.includes(term); });
+      if (rows.length) out.push('', '## Glossary terms used', '| Term | Meaning | Not to be confused with | Code name |', '|---|---|---|---|', ...rows);
+    } catch { /* no glossary */ }
+    if ((ctx.files || []).length) out.push('', '## Files to read or create', ...ctx.files.map((f) => `- ${f}${fs.existsSync(path.resolve(root, f)) ? '' : ' (new)'}`));
+    console.log(out.join('\n'));
+    break;
+  }
+  case 'section': {
+    if (!a1 || !a2) die('usage: section <file> <heading>');
+    const file = path.resolve(root, a1);
+    let text;
+    try { text = fs.readFileSync(file, 'utf8'); } catch { die(`cannot read ${a1}`); }
+    const body = section(text, argv.slice(2).join(' '));
+    if (body == null) die(`no heading matching "${argv.slice(2).join(' ')}" in ${a1}`);
+    console.log(body);
+    break;
+  }
+  case 'gate': {
+    const [, id, gate, verdict, ...cats] = argv;
+    if (!id || !gate || !['pass', 'fail', 'warn'].includes(verdict)) die('usage: gate <id> <gate> <pass|fail|warn> [category ...]');
+    const f = path.join(dir, 'state', 'gates.jsonl');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.appendFileSync(f, JSON.stringify({ ts: new Date().toISOString(), id, gate, verdict, categories: cats }) + '\n');
+    console.log(`recorded ${gate} ${verdict} for ${id}`);
+    break;
+  }
+  case 'gates': {
+    const rows = readLines(path.join(dir, 'state', 'gates.jsonl')).filter((r) => !a1 || r.id === a1);
+    const by = {}, cats = {};
+    for (const r of rows) {
+      const k = r.gate;
+      by[k] = by[k] || { pass: 0, fail: 0, warn: 0 };
+      by[k][r.verdict] = (by[k][r.verdict] || 0) + 1;
+      for (const c of r.categories || []) cats[c] = (cats[c] || 0) + 1;
+    }
+    console.log('| gate | pass | warn | fail |\n|---|---|---|---|');
+    for (const [k, v] of Object.entries(by)) console.log(`| ${k} | ${v.pass} | ${v.warn} | ${v.fail} |`);
+    const top = Object.entries(cats).sort((x, y) => y[1] - x[1]).slice(0, 8);
+    console.log(`${rows.length} results` + (top.length ? `; top finding categories: ${top.map(([c, n]) => `${c} ${n}`).join(', ')}` : ''));
     break;
   }
   case 'show': console.log(JSON.stringify(need(a1))); break;
@@ -210,11 +317,11 @@ switch (cmd) {
     break;
   }
   case 'usage': {
-    // latest row per session: compactions do not reset the count, so this is the session's full total
-    const rows = readLines(path.join(dir, 'metrics', 'usage.jsonl'));
-    const last = new Map();
-    for (const r of rows) last.set(r.session, r);
-    const list = [...last.values()].slice(-(Number(a1) || 20));
+    // one file per session; compactions do not reset the count, so this is the session's full total
+    const sd = path.join(dir, 'metrics', 'sessions');
+    let rows = [];
+    try { rows = fs.readdirSync(sd).filter((f) => f.endsWith('.json')).flatMap((f) => readLines(path.join(sd, f))); } catch { /* none yet */ }
+    const list = rows.sort((x, y) => String(x.ts).localeCompare(String(y.ts))).slice(-(Number(a1) || 20));
     console.log('| session | last seen | task | uncached tokens | context tokens |\n|---|---|---|---|---|');
     for (const r of list) console.log(`| ${String(r.session).slice(0, 8)} | ${String(r.ts).slice(0, 16)} | ${r.task || ''} | ${r.uncached_tokens} | ${r.context_tokens} |`);
     const tot = list.reduce((s, r) => s + (r.uncached_tokens || 0), 0);

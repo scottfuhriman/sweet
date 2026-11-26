@@ -70,11 +70,37 @@ for (const p of list) {
     console.log(`REVIEW   ${p.name} (${p.license || 'no license field'})`);
   }
 }
-let direct = 0;
-try {
-  const pj = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  direct = Object.keys(pj.dependencies || {}).length;
-} catch { /* not an npm project */ }
+// Direct runtime dependencies per ecosystem, read from manifests without any package manager.
+function directDeps() {
+  const read = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return null; } };
+  const counts = {};
+  const pj = read('package.json');
+  if (pj) { try { counts.npm = Object.keys(JSON.parse(pj).dependencies || {}).length; } catch { /* bad json */ } }
+  const req = read('requirements.txt');
+  if (req) counts.pip = req.split(/\r?\n/).filter((l) => /^\s*[A-Za-z0-9]/.test(l)).length;
+  const pp = read('pyproject.toml');
+  if (pp) {
+    const m = pp.match(/^\s*dependencies\s*=\s*\[([\s\S]*?)\]/m);
+    const poetry = pp.match(/^\[tool\.poetry\.dependencies\]([\s\S]*?)(^\[|$(?![\s\S]))/m);
+    if (m) counts.python = (m[1].match(/["'][^"']+["']/g) || []).length;
+    else if (poetry) counts.python = poetry[1].split(/\r?\n/).filter((l) => /^\s*[A-Za-z0-9_-]+\s*=/.test(l) && !/^\s*python\s*=/.test(l)).length;
+  }
+  const gm = read('go.mod');
+  if (gm) {
+    const block = (gm.match(/require\s*\(([\s\S]*?)\)/g) || []).join('\n');
+    counts.go = block.split(/\r?\n/).filter((l) => /^\s*[\w.-]+\/\S+\s+v/.test(l) && !/\/\/ indirect/.test(l)).length +
+      (gm.match(/^require\s+[\w.-]+\/\S+\s+v\S+\s*$/gm) || []).length;
+  }
+  const cargo = read('Cargo.toml');
+  if (cargo) {
+    const sec = cargo.match(/^\[dependencies\]([\s\S]*?)(^\[|$(?![\s\S]))/m);
+    if (sec) counts.cargo = sec[1].split(/\r?\n/).filter((l) => /^\s*[A-Za-z0-9_-]+\s*=/.test(l)).length;
+  }
+  return counts;
+}
+const counts = directDeps();
+const direct = Object.values(counts).reduce((s, n) => s + n, 0);
+if (Object.keys(counts).length) console.log('direct dependencies: ' + Object.entries(counts).map(([k, n]) => `${k} ${n}`).join(', '));
 const max = config.dependencies && config.dependencies.max_direct;
 if (max && direct > max) { bad++; console.log(`BUDGET   ${direct} direct dependencies exceeds max_direct ${max}`); }
 console.log(`checked ${list.length} packages, ${direct} direct, ${bad} blocking`);

@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # sweet learn
 
-1. Gather evidence cheaply: history.jsonl lines in range, gate findings recorded in handoffs and commit messages, CI or test failures, `.sweet/metrics/usage.jsonl` actuals vs plan estimates (compute with a small script, do not read whole files).
+1. Gather evidence with scripts, not by reading files: `plan.js gates` (verdicts and top finding categories), `plan.js usage` (token actuals per session), `plan.js calibrate` (hours rate), `plan.js status`, and CI results when available. Open a handoff or a single gate entry only to confirm a pattern.
 2. Find patterns, not incidents. A pattern needs 2+ occurrences, or 1 that was costly. Examples: the same review finding repeated, tasks consistently over estimate, a gate that never finds anything, a dependency that caused trouble.
 3. Propose at most 5 changes, each with evidence and the exact edit:
    - a rule for `.sweet/coding_standards.md` (one line, dated, with the evidence),

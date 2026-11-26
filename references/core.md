@@ -3,7 +3,7 @@
 Every sweet skill follows these. Read once per session; do not re-read.
 
 ## Paths
-- Plugin root: from the "sweet plugin root" line injected at session start. Scripts: `node "<root>/scripts/plan.js" <cmd>`.
+- Plugin root: from the "sweet plugin root" line injected at session start. In a project without `.sweet/` the hooks stay silent, so use two folders above the loaded skill's base directory. Scripts: `node "<root>/scripts/plan.js" <cmd>`.
 - Project state: `.sweet/` at the repo root. Templates live in `<root>/templates/`.
 
 ## Sources of truth, in order
@@ -19,7 +19,8 @@ When unsure, check the documents before asking. When they are silent or conflict
 - Any deviation from a documented decision is logged as an ADR via /sweet:decide before or with the change.
 
 ## Token discipline
-- Read only what the task's context pack lists, then targeted extras via grep or line ranges.
+- For a task, read `plan.js pack <id>` instead of the task's documents. For one part of a document, use `plan.js section <file> <heading>` instead of reading the whole file. Then targeted extras via grep or line ranges.
+- Run every test, lint and build command through `node "<root>/scripts/run-check.js" -- <command>`, which returns failures and a short tail, never the whole log.
 - Never paste whole documents back to the user. Summarize, link the file, show the diff.
 - Prefer scripts (plan.js, licenses.js) for anything countable. They are deterministic and cheap.
 - Heavy or parallel work goes to subagents with a narrow brief, so the main context stays small.

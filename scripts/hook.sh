@@ -3,7 +3,7 @@
 # context-guard.js; tests/parity.test.js checks that the two agree.
 #   brief : SessionStart, inject the plugin root and a one-line project brief
 #   post  : PostToolUse, one advisory budget notice per threshold per session (never blocks)
-#   stop  : Stop, record session token totals in .sweet/metrics/usage.jsonl
+#   stop  : Stop, write session token totals to .sweet/metrics/sessions/<session>.json
 # Tokens counted: input + output, excluding cached tokens, main session only (no sidechains).
 mode=${1:-post}
 PLUGIN=$(cd "$(dirname "$0")/.." && pwd)
@@ -113,26 +113,30 @@ save() { printf '%s %s %s %s %s %s\n' "$off" "$total" "$lastid" "$lastval" "$win
 if [ "$mode" = stop ]; then
   save
   if [ "$total" -gt 0 ]; then
-    mkdir -p "$D/metrics"
+    mkdir -p "$D/metrics/sessions"
+    mf="$D/metrics/sessions/$sid.json"
+    now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    started=$( [ -f "$mf" ] && sed -n 's/.*"started":"\([^"]*\)".*/\1/p' "$mf")
     t=null; [ -n "$active" ] && t="\"$active\""
-    printf '{"ts":"%s","session":"%s","task":%s,"uncached_tokens":%s,"context_tokens":%s}\n' \
-      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$sid" "$t" "$total" "$window" >> "$D/metrics/usage.jsonl"
+    printf '{"session":"%s","started":"%s","ts":"%s","task":%s,"uncached_tokens":%s,"context_tokens":%s}\n' \
+      "$sid" "${started:-$now}" "$now" "$t" "$total" "$window" > "$mf"
   fi
   exit 0
 fi
 
 ceiling=$(cfg budget ceiling_tokens 150000)
-tokens=$total; [ "$(cfg budget measure uncached)" = context ] && tokens=$window
-set -- $(awk -v t="$tokens" -v c="$ceiling" -v w="$(cfg budget warn_at 0.7)" -v k="$(cfg budget checkpoint_at 0.85)" 'BEGIN {
+set -- $(awk -v t="$window" -v c="$ceiling" -v w="$(cfg budget warn_at 0.7)" -v k="$(cfg budget checkpoint_at 0.85)" 'BEGIN {
   r = t / c; l = r >= 1 ? 3 + int((r - 1) / 0.1) : (r >= k ? 2 : (r >= w ? 1 : 0)); printf "%d %d\n", l, int(r * 100 + 0.5) }')
 lv=$1 pct=$2
-[ "$lv" -le "$level" ] && { save; exit 0; }
-level=$lv
+prev=$level
+level=$lv   # may drop after a compaction, so the notices rearm
 save
+[ "$lv" -le "$prev" ] && exit 0
 h=".sweet/state/handoff/${active:-session}.md"
+spent="Session total so far: $total uncached tokens."
 tail='Tell the user this in one line, then follow their choice. Do not stop work on your own.'
 case "$lv" in
-  1) out PostToolUse "sweet budget: $tokens of $ceiling tokens ($pct%). Prefer targeted reads (grep, line ranges) and keep tool output small." ;;
-  2) out PostToolUse "sweet budget: $pct% of the $ceiling token ceiling. A good point to checkpoint is coming up: finish the current unit, run tests, write $h, and offer to continue in a fresh session. $tail" ;;
-  *) out PostToolUse "sweet budget: $pct% of the $ceiling token ceiling, past the limit. Continuing in this session is allowed, but effectiveness may drop and error rates may rise as context grows. Recommend writing $h and resuming in a fresh session. $tail" ;;
+  1) out PostToolUse "sweet budget: context $window of $ceiling tokens ($pct%). $spent Prefer targeted reads (grep, line ranges, plan.js section) and keep tool output small." ;;
+  2) out PostToolUse "sweet budget: context at $pct% of the $ceiling token ceiling. $spent A good point to checkpoint is coming up: finish the current unit, run tests, write $h, and offer to continue in a fresh session. $tail" ;;
+  *) out PostToolUse "sweet budget: context at $pct% of the $ceiling token ceiling, past the limit. $spent Continuing in this session is allowed, but effectiveness may drop and error rates may rise as context grows. Recommend writing $h and resuming in a fresh session. $tail" ;;
 esac

@@ -51,18 +51,27 @@ Hooks run through Git Bash on Windows (Claude Code's default when Git for Window
   coding_standards.md  rules builders follow, grown by /sweet:learn
   prototypes/          throwaway experiments
   state/               active task, handoffs, status history (history.jsonl)
-  metrics/             real context sizes per session, for estimate calibration
+  metrics/sessions/    token usage per session, for estimate calibration
 ```
 
 ## Token budget enforcement
 
-The ceiling is advisory and never blocks work. A hook totals the main session's uncached input and output tokens from the transcript after each tool call:
+The ceiling is advisory and never blocks work. After each tool call a hook reads the main session's transcript and tracks two numbers: the context size, which drives the quality notices, and the session's uncached input plus output total, which is the spend.
 
 - at `warn_at` (70%) Claude gets one notice to narrow its reads,
 - at `checkpoint_at` (85%) it suggests a checkpoint and a fresh session,
 - past 100% it tells you that continuing is fine but effectiveness may drop and error rates may rise.
 
-Each task's estimate counts every slice (orient, implement, test, review, fix, overhead) and `plan.js validate` warns about tasks that are too large. Thresholds and the measure live in `budget` in config.yaml.
+A compaction shrinks the context, so the notices rearm, while the session total keeps counting. Each task's estimate counts every slice (orient, implement, test, review, fix, overhead), and `plan.js validate` warns about tasks that are too large. In projects without `.sweet/` the hooks exit before starting any runtime and add nothing to context.
+
+## Token savers
+
+- `plan.js pack <id>` gives a builder or reviewer the task plus only the document sections, rules and glossary terms it references.
+- `plan.js section <file> <heading>` reads one part of a document.
+- `run-check.js` runs tests and lint and returns failures and a short tail instead of the full log.
+- `diff-risk.js` computes the diff once and picks reviews by risk: one combined reviewer for small changes, security review only when the change warrants it.
+- The `models` config runs the builder and the spec and code reviewers on Sonnet by default.
+- Discovery checks contradictions against the answer index, not the full log.
 
 Compaction does not reset the count. `/sweet:status usage` shows the totals for each session.
 
@@ -81,7 +90,9 @@ Hours come from token estimates (`estimates.hours_per_100k_tokens`, default 2). 
 ## Scripts
 
 ```
-node scripts/plan.js validate|status|next [n]|show <id>|start <id>|set <id> <status>|done <id>|checkpoint <id>|trace|graph|calibrate|usage [n]
+node scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id>|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate ...|gates|trace|graph|calibrate|usage [n]
+node scripts/run-check.js -- <command>
+node scripts/diff-risk.js <id> [range|--staged]
 node scripts/licenses.js [--stdin]
 node scripts/help.js [topic|all]
 ```

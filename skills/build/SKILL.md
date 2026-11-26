@@ -18,17 +18,18 @@ Read `<root>/references/core.md` (if not read this session) and `<root>/referenc
 Explain the task, the approach and the test plan. The user codes. Review their diff with the gate format when they ask.
 
 ## L1 Pair
-1. `plan.js start <id>`. Show `plan.js show <id>`, read its context pack and coding_standards.md.
-2. Propose the approach in at most 5 lines. On go-ahead, write the failing test, then the code, in small steps. Pause for approval after each step.
-3. Run the gates from `<root>/references/gates.md` (see L2 step 3). Commit with the task id after approval. `plan.js done <id>`.
+1. `plan.js start <id>`, then `plan.js pack <id>` (the task, its document sections, project rules and glossary terms in one read). Do not open the full PRD or architecture docs.
+2. Propose the approach in at most 5 lines. On go-ahead, write the failing test, then the code, in small steps. Run tests with `node "<root>/scripts/run-check.js" -- <command>`. Pause for approval after each step.
+3. Run the /sweet:review steps for the task. Commit with the task id after approval. `plan.js done <id>`.
 
 ## L2 Task
-1. `plan.js start <id>`. Delegate to the `task-builder` agent with a brief containing only: the `plan.js show` JSON, the paths of coding_standards.md and glossary.md, test and lint commands, and the budget rule.
-2. When it returns, run the gate agents in parallel (`spec-reviewer`, `code-reviewer`, `security-reviewer`), each given the task JSON and the diff range, plus `node "<root>/scripts/licenses.js"` if a manifest changed.
-3. Blocking findings go back to the builder (max `unattended.max_fix_attempts` rounds). Then show the user a 5 line result: what changed, test result, gate verdicts. Commit on approval, citing the id. `plan.js done <id>`.
+1. `plan.js start <id>`. Save the pack: `plan.js pack <id> > .sweet/state/packs/<id>.md`.
+2. Delegate to the `task-builder` agent (model `models.task-builder` if set). Brief: plugin root, the pack path, test and lint commands. Nothing else.
+3. When it returns, run the /sweet:review steps (diff-risk picks the reviewers; the pack is reused).
+4. Blocking findings go back to the same builder via SendMessage when available, or a new one with the pack plus the findings (max `unattended.max_fix_attempts` rounds). Then show the user a 5 line result: what changed, test result, gate verdicts. Commit on approval, citing the id. `plan.js done <id>`.
 
 ## L3 Parallel
-Same as L2 for each ready task that does not share files with another, each builder with `isolation: worktree`. Merge one at a time, rerun the full tests after each, ask before each merge.
+Pick tasks with `plan.js next --parallel <max_parallel>` (ready tasks whose files do not overlap). Run L2 for each, every builder with `isolation: worktree`. Merge one at a time, rerun the full tests after each, ask before each merge.
 
 ## L4 Unattended
 Confirm batch settings once, then follow the L4 loop in automation.md without further questions. Commit each passing task. At the end of the batch, give the checkpoint report and run the /sweet:learn steps on the batch.

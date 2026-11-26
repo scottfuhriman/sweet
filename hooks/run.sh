@@ -4,6 +4,16 @@
 #   Windows      : Node if installed (scripts/*.js), else PowerShell (scripts/hook.ps1)
 # When no runtime is found, the session brief says what to install and every other hook is a no-op.
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+
+# Fast exit for projects that do not use sweet: no runtime start, no output, no tokens.
+# Shell built-ins only. SWEET_HOOK_ALWAYS=1 skips this check (tests use it).
+if [ -z "$SWEET_HOOK_ALWAYS" ]; then
+  d=$PWD
+  while [ -n "$d" ] && [ ! -d "$d/.sweet" ]; do
+    case "$d" in */*) d=${d%/*} ;; *) d= ;; esac
+  done
+  [ -n "$d" ] || [ -d /.sweet ] || { cat >/dev/null 2>&1; exit 0; }
+fi
 case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*|Windows*) win=1 ;;
   *) win=0 ;;

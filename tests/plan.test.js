@@ -55,12 +55,11 @@ test('team mode reads plan/*.yaml and edits the right file', () => {
 });
 
 test('status reports hours, calibrate needs history, usage keeps last row per session', () => {
-  const rows = [
-    { ts: '2026-01-01T00:00:00Z', session: 's1', uncached_tokens: 100, context_tokens: 5 },
-    { ts: '2026-01-01T01:00:00Z', session: 's1', uncached_tokens: 900, context_tokens: 9 },
-    { ts: '2026-01-02T00:00:00Z', session: 's2', uncached_tokens: 50, context_tokens: 1 },
-  ].map((r) => JSON.stringify(r)).join('\n');
-  const cwd = project({ 'plan.yaml': PLAN, 'prd.md': prd, 'metrics/usage.jsonl': rows });
+  const cwd = project({
+    'plan.yaml': PLAN, 'prd.md': prd,
+    'metrics/sessions/s1.json': JSON.stringify({ ts: '2026-01-01T01:00:00Z', session: 's1', uncached_tokens: 900, context_tokens: 9 }),
+    'metrics/sessions/s2.json': JSON.stringify({ ts: '2026-01-02T00:00:00Z', session: 's2', uncached_tokens: 50, context_tokens: 1 }),
+  });
   assert.match(node('plan.js', ['status'], { cwd }).out, /about [\d.]+ h at 2 h per 100k/);
   assert.match(node('plan.js', ['calibrate'], { cwd }).out, /need 3\+ finished tasks/);
   const u = node('plan.js', ['usage'], { cwd }).out;

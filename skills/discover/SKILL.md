@@ -16,7 +16,7 @@ Read `<root>/references/core.md` (if not read this session) and `<root>/referenc
 
 ## Steps
 1. Create `.sweet/discovery/answers.md` from `<root>/templates/answers.md` and `.sweet/prd.md` from `<root>/templates/prd.md` if missing.
-2. If answers exist: run the contradiction check, resolve any conflicts, show the overview, then continue the loop where it stopped (area and pass from the index).
+2. If answers exist: read only the Index section (`plan.js section .sweet/discovery/answers.md index`), run the contradiction check, resolve any conflicts, show the overview, then continue the loop where it stopped (area and pass from the index).
 3. New project: begin with area 0. Ask the developer to describe the idea in their own words and what they want to accomplish. Play it back in 3 lines (idea, who it is for, what success means to them) and ask them to correct it.
 4. Run the interrogation loop at `interrogation.depth` (default relentless). Log every answer, then update prd.md. Add domain terms to glossary.md as they appear.
 5. Shape requirements as you go:
