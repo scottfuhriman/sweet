@@ -1,2 +1,2 @@
 # sweet
-Claude Code Plugin and Skills
+SoftWare Engineer Execution Toolkit - Claude Code Plugin Skill
