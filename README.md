@@ -5,9 +5,11 @@ A Claude Code plugin that takes a project from idea to production through a conv
 ## Install
 
 ```
-/plugin marketplace add <path-or-git-url-of-this-repo>
+/plugin marketplace add scottfuhriman/sweet
 /plugin install sweet@sweet
 ```
+
+Updating from 0.1.0? Read [CHANGELOG.md](CHANGELOG.md) first: finishing a task now needs recorded gate verdicts.
 
 Runtimes, with no third-party packages anywhere:
 
@@ -19,7 +21,39 @@ Runtimes, with no third-party packages anywhere:
 When a runtime is missing, the session brief says what to install, and the commands still work by reading the files directly.
 Hooks run through Git Bash on Windows (Claude Code's default when Git for Windows is installed).
 
+## Quick start
+
+Open Claude Code in your project and type `/sweet:guide`. It shows where you are and recommends one next step. Or pick your path:
+
+**New idea**
+1. `/sweet:setup`: a few short rounds of questions (methodology, automation level, budget, licenses).
+2. `/sweet:discover`: Claude interviews you and writes `.sweet/prd.md` with requirement ids.
+3. `/sweet:design`, then `/sweet:plan`: architecture, decisions, then token-sized tasks.
+4. `/sweet:build next`: build, test, review, finish, one task at a time.
+
+**I already have documents** (PRD, architecture, design, UI/UX, specs)
+1. `/sweet:setup` (say yes when it asks about existing documents).
+2. `/sweet:import docs/`: your documents stay the source of truth. You get linked requirement ids and a gap report.
+3. Answer the gap questions, then `/sweet:plan` and `/sweet:build next`.
+
+**Existing codebase**
+1. `/sweet:setup` (answer "existing code").
+2. `/sweet:guide` offers a short survey of the code instead of a full design phase.
+3. Then `/sweet:discover` or `/sweet:import` for the next piece of work, `/sweet:plan`, `/sweet:build`.
+
+**A normal build day:** `/sweet:guide`, accept the recommendation, `/sweet:build next`. Reviews run inside the build. `plan.js finish` closes the task, you merge the PR, and `plan.js merged` marks it done.
+
+`/sweet:status` always starts with the workflow map:
+
+```
+workflow: setup ✓ > import ✓ > design ✓ > plan ✓ > [build (1/5 done, 1 waiting on merge, 1 blocked)] > ship > learn
+```
+
+Want to see the files before you start? [examples/notes-app](examples/notes-app/) is a small project part way through the build. A one-page picture of the workflow is in [docs/workflow.html](docs/workflow.html). Stuck on a refusal ("finish refuses", "next exits 3")? `/sweet:help troubleshooting`. Unsure of a word? `/sweet:help terms`.
+
 ## Commands
+
+Core path: setup, discover or import, plan, build, ship. The rest are there when you need them.
 
 | Command | Use it to |
 |---|---|

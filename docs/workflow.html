@@ -1,0 +1,166 @@
+<title>sweet Workflow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one column read top to bottom; the phase rail is the spine, a detail panel answers "what happens here". */
+:root {
+  --bg: #f6f7f6; --surface: #ffffff; --fg: #1d2522; --muted: #5b6863; --line: #d6dcd9;
+  --accent: #0f766e; --accent-soft: #d8efec; --warn: #a15c07; --warn-soft: #fbecd6; --stop: #b42318; --stop-soft: #fbe2df;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121816; --surface: #1a2220; --fg: #e4ebe8; --muted: #9aa8a3; --line: #2e3a37;
+  --accent: #4fd1c1; --accent-soft: #173a36; --warn: #f0b45c; --warn-soft: #3a2a12; --stop: #f4877b; --stop-soft: #3d1c19; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121816; --surface: #1a2220; --fg: #e4ebe8; --muted: #9aa8a3; --line: #2e3a37;
+  --accent: #4fd1c1; --accent-soft: #173a36; --warn: #f0b45c; --warn-soft: #3a2a12; --stop: #f4877b; --stop-soft: #3d1c19; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); margin: 0 }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 48px }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0 }
+h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.15 }
+h2 { font-size: 22px }
+p { margin: 0; max-width: 65ch }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px }
+code, .mono { font-family: var(--mono); font-size: 13px }
+section { display: grid; gap: 16px }
+.label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600 }
+
+.paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px }
+.path { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 8px; min-width: 0 }
+.path h3 { margin: 0; font: 600 16px var(--body) }
+.path ol { margin: 0; padding-left: 20px; display: grid; gap: 4px }
+
+.rail { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.phase { font: 500 14px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer }
+.phase:hover { border-color: var(--accent) }
+.phase[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg) }
+.phase:focus-visible, .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.arrow { color: var(--muted) }
+.detail { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 18px 20px; display: grid; gap: 8px; min-width: 0 }
+.detail dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 }
+.detail dt { color: var(--muted) }
+.detail dd { margin: 0; min-width: 0 }
+
+.pipe { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; counter-reset: step; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface) }
+.step { padding: 14px 16px; border-right: 1px solid var(--line); display: grid; gap: 4px; align-content: start; counter-increment: step; min-width: 0 }
+.step:last-child { border-right: 0 }
+.step::before { content: counter(step); font: 600 12px var(--mono); color: var(--accent) }
+.step b { font-weight: 600 }
+.step span { color: var(--muted); font-size: 13px }
+
+.refuse { display: grid; gap: 8px }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px }
+.pill { display: inline-block; font: 500 12px var(--mono); padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn) }
+.pill.stop { background: var(--stop-soft); color: var(--stop) }
+
+.levels { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
+.levels th, .levels td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top }
+.levels tr:last-child td { border-bottom: 0 }
+.levels th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
+.levels td:first-child { font: 600 14px var(--mono); color: var(--accent); white-space: nowrap }
+.scroll { overflow-x: auto }
+@media (max-width: 560px) { .row { grid-template-columns: 1fr } .step { border-right: 0; border-bottom: 1px solid var(--line) } }
+@media (prefers-reduced-motion: no-preference) { .phase { transition: background .15s, border-color .15s } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="label">sweet · Software Engineer Execution Toolkit</div>
+    <h1>From idea to merged code, one step at a time</h1>
+    <p class="lede">Type <code>/sweet:guide</code> in Claude Code. It shows this map with your position marked and recommends one next step. This page explains what each step does.</p>
+  </header>
+
+  <section aria-labelledby="start">
+    <h2 id="start">Pick your starting path</h2>
+    <div class="paths">
+      <div class="path"><h3>New idea</h3><ol><li><code>/sweet:setup</code></li><li><code>/sweet:discover</code> (interview)</li><li><code>/sweet:design</code></li><li><code>/sweet:plan</code></li><li><code>/sweet:build next</code></li></ol></div>
+      <div class="path"><h3>I have documents</h3><ol><li><code>/sweet:setup</code></li><li><code>/sweet:import docs/</code></li><li>Answer the gap questions only</li><li><code>/sweet:plan</code></li><li><code>/sweet:build next</code></li></ol></div>
+      <div class="path"><h3>Existing codebase</h3><ol><li><code>/sweet:setup</code></li><li>Short survey of the code</li><li><code>/sweet:discover</code> or <code>/sweet:import</code></li><li><code>/sweet:plan</code></li><li><code>/sweet:build next</code></li></ol></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="map">
+    <h2 id="map">The workflow map</h2>
+    <p>Select a phase. The core path is setup, discover or import, plan, build and ship; design and learn sharpen it.</p>
+    <div class="rail" role="group" aria-label="Phases" id="rail"></div>
+    <div class="detail" id="detail" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="task">
+    <h2 id="task">What happens to every task</h2>
+    <p>Scripts do the bookkeeping, so it cannot be skipped. A task only moves on when every required check has a verdict for the current code.</p>
+    <div class="pipe">
+      <div class="step"><b>start</b><span><code>plan.js start T-3</code></span></div>
+      <div class="step"><b>pack</b><span>task plus only the sections it needs</span></div>
+      <div class="step"><b>build</b><span>tests first, in a worktree at L2+</span></div>
+      <div class="step"><b>check</b><span>tool runs tests and lint, records results</span></div>
+      <div class="step"><b>review</b><span>reviewers picked by risk, verdicts recorded</span></div>
+      <div class="step"><b>finish</b><span>refuses until all gates pass</span></div>
+      <div class="step"><b>merged</b><span>PR merged, task done, worktree pruned</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="why">
+    <h2 id="why">When sweet says no, and what to do</h2>
+    <div class="refuse">
+      <div class="row"><div><span class="pill">finish refuses</span></div><div>A gate is missing or <em>stale</em> (code changed after the verdict). Run what it lists: <code>plan.js check</code>, the reviews, then <code>plan.js finish</code> again.</div></div>
+      <div class="row"><div><span class="pill">next exits 3</span></div><div>Too many PRs wait on a merge (<code>git.max_unmerged</code>). Merge them, run <code>plan.js merged</code>, then continue.</div></div>
+      <div class="row"><div><span class="pill stop">L4 stop</span></div><div>An unattended run needs you: <code>.sweet/state/l4-stop</code> says why. Decide, clear it, restart the batch.</div></div>
+      <div class="row"><div><span class="pill">source changed</span></div><div>One of your imported documents was edited. <code>/sweet:import --update</code> reviews it. Nothing is blocked.</div></div>
+    </div>
+    <p>More: <code>/sweet:help troubleshooting</code> and <code>/sweet:help terms</code>.</p>
+  </section>
+
+  <section aria-labelledby="auto">
+    <h2 id="auto">How much Claude does on its own</h2>
+    <div class="scroll"><table class="levels">
+      <thead><tr><th>Level</th><th>Who writes code</th><th>Where you step in</th></tr></thead>
+      <tbody>
+        <tr><td>L0</td><td>You</td><td>Every step; Claude explains and reviews</td></tr>
+        <tr><td>L1</td><td>Claude, in small steps</td><td>Approve each change</td></tr>
+        <tr><td>L2</td><td>Claude, one task end to end</td><td>At the gates of each task</td></tr>
+        <tr><td>L3</td><td>Several builders in worktrees</td><td>Each merge</td></tr>
+        <tr><td>L4</td><td>Builders in batches, unattended</td><td>After each batch; <code>scripts/l4-run</code> chains batches until a stop condition</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+const phases = [
+  { id: 'setup', cmd: '/sweet:setup', does: 'Short rounds of questions: methodology, automation level, budget, licenses, git and tracker.', makes: '.sweet/config.yaml, glossary, coding standards', next: 'discover, or import if you have documents' },
+  { id: 'discover', alt: 'or import', cmd: '/sweet:discover   or   /sweet:import docs/', does: 'Discover interviews you until you say enough. Import reads your own PRD, architecture and specs, links requirement ids to their sections, and asks only about gaps.', makes: 'prd.md with R-n ids and acceptance criteria; sources.yaml after import', next: 'design' },
+  { id: 'design', cmd: '/sweet:design', does: 'Agrees stack, components, interfaces, data, UI and UX, threat model, performance and cost. Decisions already in your documents are kept.', makes: 'architecture.md and ADRs', next: 'plan' },
+  { id: 'plan', cmd: '/sweet:plan', does: 'Splits requirements into token-sized tasks with dependencies, estimates and a reading list, then a reviewer checks the first tasks.', makes: 'plan.yaml', next: 'build' },
+  { id: 'build', cmd: '/sweet:build next', does: 'Builds tasks at your automation level. Tests run through the tool, reviews are picked by risk, and finish refuses until every gate passes.', makes: 'code, tests, commits, PRs, gate records', next: 'ship when the release scope is merged' },
+  { id: 'ship', cmd: '/sweet:ship', does: 'Readiness checklist, release notes, deploy and a rollback plan.', makes: 'a release', next: 'learn' },
+  { id: 'learn', cmd: '/sweet:learn', does: 'A short retro from the gate log and token use. Proposes coding rules and calibrated estimates for you to accept.', makes: 'updated standards and estimates', next: 'the next increment, from discover or import' },
+];
+const rail = document.getElementById('rail');
+const detail = document.getElementById('detail');
+function show(id) {
+  const p = phases.find((x) => x.id === id);
+  for (const b of rail.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  detail.innerHTML = '';
+  const h = document.createElement('div'); h.className = 'label'; h.textContent = p.id + (p.alt ? ' ' + p.alt : '');
+  const dl = document.createElement('dl');
+  for (const [k, v] of [['Command', p.cmd], ['What it does', p.does], ['You get', p.makes], ['Next', p.next]]) {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v; if (k === 'Command') dd.className = 'mono';
+    dl.append(dt, dd);
+  }
+  detail.append(h, dl);
+}
+phases.forEach((p, i) => {
+  if (i) { const a = document.createElement('span'); a.className = 'arrow'; a.textContent = '›'; a.setAttribute('aria-hidden', 'true'); rail.append(a); }
+  const b = document.createElement('button'); b.className = 'phase'; b.type = 'button'; b.dataset.id = p.id;
+  b.textContent = p.id + (p.alt ? ' / import' : ''); b.addEventListener('click', () => show(p.id)); rail.append(b);
+});
+show('build');
+</script>

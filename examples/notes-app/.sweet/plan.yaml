@@ -1,0 +1,86 @@
+# sweet build plan for notes-app
+version: 1
+items:
+  - id: E-1
+    type: epic
+    title: Notes and search
+    reqs: [R-1, R-2, NFR-1, NFR-2]
+    status: doing
+
+  - id: T-1
+    type: task
+    parent: E-1
+    title: NoteStore over SQLite with WAL
+    priority: must
+    status: done
+    reqs: [R-1, NFR-2]
+    deps: []
+    estimate: {orient: 10000, implement: 30000, test: 20000, review: 15000, fix: 10000, overhead: 10000}
+    context:
+      read: [docs/PRD.md#features, .sweet/architecture.md#interfaces, .sweet/decisions/ADR-2.md]
+      files: [src/Data/NoteStore.cs, tests/NoteStoreTests.cs]
+    acceptance:
+      - Given the app is open, when the user creates a note, then it is saved and listed
+      - Given the process is killed after a save, when the app restarts, then the note is intact
+
+  - id: T-2
+    type: task
+    parent: E-1
+    title: SearchService with FTS5
+    priority: must
+    status: review
+    reqs: [R-2]
+    deps: [T-1]
+    estimate: {orient: 10000, implement: 25000, test: 20000, review: 15000, fix: 10000, overhead: 10000}
+    context:
+      read: [docs/PRD.md#features, .sweet/architecture.md#interfaces, .sweet/decisions/ADR-1.md]
+      files: [src/Search/SearchService.cs, tests/SearchServiceTests.cs]
+    acceptance:
+      - Given 10,000 notes, when the user types a keyword, then matching notes appear within 200 ms (p95)
+
+  - id: T-3
+    type: task
+    parent: E-1
+    title: Notes list and editor page
+    priority: must
+    status: todo
+    reqs: [R-1]
+    deps: [T-1]
+    estimate: {orient: 15000, implement: 35000, test: 15000, review: 15000, fix: 10000, overhead: 10000}
+    context:
+      read: [docs/PRD.md#features, .sweet/architecture.md#components]
+      files: [src/Views/NotesPage.xaml, src/ViewModels/NotesViewModel.cs]
+    acceptance:
+      - Given notes exist, when the page opens, then they are listed newest first
+      - Given a note is open, when the user stops typing for 500 ms, then the change is saved
+
+  - id: T-4
+    type: task
+    parent: E-1
+    title: Export a note to Markdown
+    priority: could
+    status: blocked
+    reqs: [R-3]
+    deps: [T-1]
+    estimate: {orient: 5000, implement: 10000, test: 8000, review: 8000, fix: 4000, overhead: 5000}
+    context:
+      read: [docs/PRD.md#features]
+      files: [src/Export/Exporter.cs]
+    acceptance:
+      - Given a note, when the user exports it, then a .md file with the same text is written where they choose
+
+  - id: T-5
+    type: task
+    parent: E-1
+    title: Wire search box into the notes page
+    kind: wiring
+    priority: must
+    status: todo
+    reqs: [R-2]
+    deps: [T-2, T-3]
+    estimate: {orient: 8000, implement: 15000, test: 10000, review: 10000, fix: 5000, overhead: 5000}
+    context:
+      read: [.sweet/architecture.md#interfaces]
+      files: [src/Views/NotesPage.xaml]
+    acceptance:
+      - Given the notes page, when the user types in the search box, then the list shows only matching notes

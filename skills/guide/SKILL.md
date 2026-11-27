@@ -24,9 +24,13 @@ You are the orchestrator for sweet (Software Engineer Execution Toolkit). You ro
 | any | Status / Sync / Decide | /sweet:status, /sweet:sync, /sweet:decide | progress (% merged), usage --tasks, tracker sync, ADRs |
 
 ## What to do
-1. Read the injected "sweet:" session line (absent in projects without `.sweet/`, where the plugin root is two folders above this skill's base directory). If `.sweet/` is missing, explain the workflow in 5 lines (adapt to the user if they say they are new) and offer /sweet:setup.
+1. Read the injected "sweet:" session line (absent in projects without `.sweet/`, where the plugin root is two folders above this skill's base directory). If `.sweet/` is missing, explain the workflow in 5 lines (adapt to the user if they say they are new), then offer the three starting paths and recommend the one that fits what they said:
+   - new idea: /sweet:setup, then /sweet:discover,
+   - existing documents (PRD, architecture, design, specs): /sweet:setup, then /sweet:import <folder>,
+   - existing codebase: /sweet:setup, then a short survey of the code.
+   Mention /sweet:help quickstart and the worked example in `<root>/examples/notes-app/`.
 2. With `$ARGUMENTS`:
-   - empty: look at `phase` in config.yaml and what exists in .sweet/. From the build phase on, also run `node "<root>/scripts/plan.js" status` and `plan.js audit` (short outputs). Then show an options menu with AskUserQuestion (plain numbered list if unavailable): the recommended next step first, marked "(Recommended)", then up to 3 other sensible commands for this state (for example status, prototype, revise answers). Each option has a one-line description of what it does. Mention /sweet:help <topic> under the menu.
+   - empty: first show the workflow map, one line from `node "<root>/scripts/plan.js" map` (it works before a plan exists). Look at `phase` in config.yaml and what exists in .sweet/. From the build phase on, also run `node "<root>/scripts/plan.js" status` and `plan.js audit` (short outputs). Then show an options menu with AskUserQuestion (plain numbered list if unavailable): the recommended next step first, marked "(Recommended)", then up to 3 other sensible commands for this state (for example status, prototype, revise answers). Each option has a one-line description of what it does. Mention /sweet:help <topic> under the menu.
    - What comes before "build the next task", in this order:
      1. `.sweet/state/l4-stop` exists: show its reason and recommend resolving it (then delete the file).
      2. audit lists problems (stale or backfilled gates, tests not recorded by check, stuck tasks): recommend the exact fix command it names.
@@ -40,5 +44,7 @@ You are the orchestrator for sweet (Software Engineer Execution Toolkit). You ro
 4. Skipping is allowed. If the user jumps ahead (for example straight to build), say what is missing in one line, offer the fast path (a light pass of the missing phase), and respect their choice.
 5. Existing documents: when `.sweet/` exists without prd.md and the developer has a PRD, architecture, design or spec package, recommend /sweet:import <folder> instead of discover. When `.sweet/sources.yaml` exists, a changed source shows in `plan.js status`; offer /sweet:import --update.
 6. Existing codebase: offer a short survey (top-level layout, stack, test command) written into architecture.md, instead of a full design phase.
+
+The core path is setup, discover or import, plan, build, ship. Present the other commands as "when you need it". When a command refuses (finish, done, next, set), explain it with `/sweet:help troubleshooting` and give the one command that fixes it.
 
 Keep replies short. One recommendation, then stop and let the user answer.

@@ -1,0 +1,6 @@
+{"ts":"2026-11-21T10:20:05.118Z","id":"T-1","gate":"tests","verdict":"pass","by":"check","exit":0}
+{"ts":"2026-11-21T10:31:52.430Z","id":"T-1","gate":"spec-review","verdict":"pass","categories":[]}
+{"ts":"2026-11-21T10:32:40.006Z","id":"T-1","gate":"code-review","verdict":"warn","categories":["naming"]}
+{"ts":"2026-11-22T09:31:12.771Z","id":"T-2","gate":"tests","verdict":"fail","by":"check","exit":1}
+{"ts":"2026-11-22T09:47:30.205Z","id":"T-2","gate":"tests","verdict":"pass","by":"check","exit":0}
+{"ts":"2026-11-22T09:55:02.889Z","id":"T-2","gate":"spec-code-review","verdict":"pass","categories":[]}

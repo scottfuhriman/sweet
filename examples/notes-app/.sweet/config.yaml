@@ -1,0 +1,28 @@
+phase: build
+user:
+  experience: intermediate
+  platform: windows
+project:
+  name: notes-app
+  summary: Offline lecture notes for students, with fast search.
+methodology:
+  profile: spec-incremental
+team:
+  mode: individual
+git:
+  commits: conventional
+  branch_pattern: "{type}/{id}-{slug}"
+  open_pr: true
+  base_branch: main
+  max_unmerged: 3
+tracker:
+  kind: local
+automation:
+  level: L2
+budget:
+  ceiling_tokens: 250000
+quality:
+  test_command: "dotnet test"
+  lint_command: ""
+stack:
+  chosen: [".NET 8", "WinUI 3", "SQLite FTS5"]

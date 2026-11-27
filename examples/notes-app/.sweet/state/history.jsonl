@@ -1,0 +1,5 @@
+{"ts":"2026-11-21T09:02:11.214Z","id":"T-1","from":"todo","to":"doing","tokens_at":12000}
+{"ts":"2026-11-21T10:41:37.902Z","id":"T-1","from":"doing","to":"done","tokens_at":71000}
+{"ts":"2026-11-22T08:15:04.511Z","id":"T-2","from":"todo","to":"doing","tokens_at":9000}
+{"ts":"2026-11-22T09:58:43.077Z","id":"T-2","from":"doing","to":"review","tokens_at":64000,"awaiting":"merge"}
+{"ts":"2026-11-22T10:03:19.640Z","id":"T-4","from":"todo","to":"blocked","reason":"owner decision: default export folder (Documents or next to the database?)"}

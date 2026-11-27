@@ -7,6 +7,8 @@ disable-model-invocation: true
 
 # sweet status
 
+Start with the workflow map: the first line of `plan.js status` (or `plan.js map` before a plan exists).
+
 Use scripts only; do not read plan.yaml into context.
 
 - No arguments: run `node "<root>/scripts/plan.js" status`. Add the active task and handoff if any, and the last line of `plan.js usage 5`. Finish with the single recommended next action.

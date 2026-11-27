@@ -5,8 +5,30 @@ keywords: start, intro, about, sweet, what
 sweet (Software Engineer Execution Toolkit) takes a project from idea to production through a conversation.
 You and Claude agree on words, requirements, architecture and plan first. Then the work is built in small,
 traceable tasks at the automation level you choose. Everything is stored as plain files in `.sweet/`.
-Start with /sweet:guide. Type /sweet in the prompt to see every command. /sweet:help <topic> for details.
-Topics: workflow, commands, setup, import, discover, answers, prototype, design, decide, plan, build, automation, budget, estimates, gates, licenses, methodology, vocabulary, tracker, team, git, ci, files, scripts, config, testing, troubleshooting.
+Start with /sweet:guide, or read /sweet:help quickstart. Type /sweet in the prompt to see every command. /sweet:help <topic> for details.
+Topics: quickstart, terms, workflow, commands, setup, import, discover, answers, prototype, design, decide, plan, build, automation, budget, estimates, gates, licenses, methodology, vocabulary, tracker, team, git, ci, files, scripts, config, testing, troubleshooting.
+
+## quickstart
+keywords: begin, first, getting started, new, how to use, tutorial, start here
+Pick the path that matches where you are, then let /sweet:guide recommend each next step.
+New idea:          /sweet:setup  >  /sweet:discover  >  /sweet:design  >  /sweet:plan  >  /sweet:build
+I have documents:  /sweet:setup  >  /sweet:import docs/  >  (answer the gap questions)  >  /sweet:plan  >  /sweet:build
+Existing code:     /sweet:setup  >  /sweet:guide (short survey of the codebase)  >  /sweet:discover or /sweet:import  >  /sweet:plan
+A normal build day: /sweet:guide  >  accept the recommendation  >  /sweet:build next  >  reviews run inside  >  finish  >  merge the PR  >  plan.js merged.
+/sweet:status shows the workflow map: setup ✓ > discover ✓ > [build (11/29 done)] > ship > learn. A worked example lives in examples/notes-app/.
+
+## terms
+keywords: glossary, jargon, meaning, definitions, vocabulary of sweet, what is
+gate: a quality check a task must pass (tests, lint, spec review, code review, security, license, dependencies).
+verdict: a gate's result, pass, warn or fail. It belongs to the diff it was recorded against; "stale" means the code changed after it.
+context pack: the task plus only the document sections, rules and terms it needs, saved by plan.js pack <id> --save.
+estimate slices: orient, implement, test, review, fix, overhead. A task's token estimate is their sum.
+automation level: L0 advise, L1 pair, L2 task, L3 parallel, L4 unattended (see /sweet:help automation).
+statuses: todo, doing, review (gates passed, PR open, not merged yet), done (merged, or finished with no PR), blocked (with a logged reason), dropped.
+source: one of your own documents that sweet builds from after /sweet:import, listed in .sweet/sources.yaml.
+handoff: .sweet/state/handoff/<id>.md, the note a fresh session resumes from.
+ADR: architecture decision record, .sweet/decisions/ADR-n.md.
+R-n, NFR-n: requirement ids in prd.md. Tasks cite them, commits cite task ids.
 
 ## workflow
 keywords: phases, steps, order, lifecycle, sdlc
@@ -16,18 +38,19 @@ Existing code: /sweet:guide offers a short survey of the codebase instead of a f
 
 ## commands
 keywords: list, slash, menu
+Core path (*); the rest are for when you need them.
 /sweet:guide [next|<phase>]     where you are, what to do next
 /sweet:help [topic|all]         this help
-/sweet:setup [section]          methodology, vocabulary, tracker, automation, budget, licenses, scripting, stack
-/sweet:import [folder|--update] start from your own PRD, architecture, design, UI/UX or spec documents
-/sweet:discover [idea|area|gaps|revise Q-n|overview]   interview, answer log, prd.md
+*/sweet:setup [section]          methodology, vocabulary, tracker, automation, budget, licenses, scripting, stack
+*/sweet:import [folder|--update] start from your own PRD, architecture, design, UI/UX or spec documents
+*/sweet:discover [idea|area|gaps|revise Q-n|overview]   interview, answer log, prd.md
 /sweet:prototype <question>     throwaway mockup or spike
 /sweet:design [area]            stack, architecture, UI/UX, security, cost, ADRs
 /sweet:decide <decision>|list|ADR-n   record or find decisions
-/sweet:plan [ids]               token-sized, traced tasks in plan.yaml
-/sweet:build [id|next|batch] [--level Ln]   build at L0 to L4
+*/sweet:plan [ids]               token-sized, traced tasks in plan.yaml
+*/sweet:build [id|next|batch] [--level Ln]   build at L0 to L4
 /sweet:review [id|range|staged] spec, code, security, license, test gates
-/sweet:ship [version]           readiness, release notes, deploy, rollback
+*/sweet:ship [version]           readiness, release notes, deploy, rollback
 /sweet:status [trace|graph|id]  progress and traceability
 /sweet:sync [push|pull|id] [--dry-run]   tracker sync
 /sweet:learn [batch|release]    retro, standards and estimate updates
@@ -188,8 +211,18 @@ keywords: yaml, edit, settings, options
 Sections: user, project, methodology, tracker, automation, budget, quality, licenses, dependencies, cost, scripting, stack, interrogation.
 
 ## troubleshooting
-keywords: error, broken, problem, help, fix
-State error at session start: run /sweet:status, then node <root>/scripts/plan.js validate.
-YAML parse errors give a line number; plan.yaml items must start with "- id:".
+keywords: error, broken, problem, help, fix, refuses, refused, why, stuck, cap, stale, exit
+plan.js finish or done refuses: a required gate has no verdict, or it is "stale" because the code changed after it. Run what it lists:
+  plan.js check <id> for tests and lint, then the reviews and plan.js gate <id> <gate> <verdict>, then plan.js finish <id> again.
+  Only you may override: plan.js done <id> --force "<reason>" (logged).
+plan.js next exits 3: git.max_unmerged tasks are waiting on unmerged PRs. Merge them, run plan.js merged, then next again.
+"results are recorded by plan.js check": tests and lint cannot be recorded by hand; plan.js check runs the commands itself.
+"use plan.js block": blocking needs a reason, plan.js block <id> "<reason>".
+"state is locked": another sweet command is writing. Retry; delete .sweet/state/.lock only if nothing is running.
+audit says "backfilled" or "not written by plan.js check": gate records were written after the fact or by hand. Re-run the check or review.
+A source "changed since import": one of your documents was edited. /sweet:import --update reviews it; nothing is blocked.
+Task stuck in review: its PR is not merged yet. Merge it, then plan.js merged.
+Scripts cannot run (no shell in this session): skills fall back to Read and Grep; run the plan.js command they name yourself.
 No session brief: hooks need sh + awk (Linux, macOS) or Node or PowerShell (Windows); the brief says what is missing.
-Turn budget notices off with budget.enforce: false.
+State or YAML error: run node <root>/scripts/plan.js validate; errors give a line number, and plan items must start with "- id:".
+Budget notices: information only. Turn them off with budget.enforce: false.

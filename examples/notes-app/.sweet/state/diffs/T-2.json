@@ -1,0 +1,1 @@
+{"id":"T-2","files":["src/Search/SearchService.cs","tests/SearchServiceTests.cs"],"added":34,"removed":2,"gates":[{"gate":"spec-code-review","why":"36 changed lines, one combined reviewer"}],"skipped":["security-review","license","deps"]}

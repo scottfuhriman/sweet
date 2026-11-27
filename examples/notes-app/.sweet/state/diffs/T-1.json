@@ -1,0 +1,1 @@
+{"id":"T-1","files":["src/Data/NoteStore.cs","tests/NoteStoreTests.cs"],"added":182,"removed":0,"gates":[{"gate":"spec-review","why":"always"},{"gate":"code-review","why":"always"}],"skipped":["security-review","license","deps"]}

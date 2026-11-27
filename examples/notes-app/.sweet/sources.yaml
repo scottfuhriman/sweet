@@ -1,0 +1,8 @@
+# Developer documents sweet builds from. They stay the source of truth; hashes show when one changed.
+version: 1
+sources:
+  - path: "docs/PRD.md"
+    type: prd
+    hash: c7fea0d80f57c8b8
+    added: "2026-11-20T08:00:00.000Z"
+    covers: [users, features, performance, ui]

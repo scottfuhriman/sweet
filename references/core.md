@@ -32,6 +32,12 @@ When unsure, check the documents before asking. When they are silent or conflict
 - Offer a recommendation with every question. Mark it "(recommended)".
 - Ask at most 3 questions per turn. Prefer AskUserQuestion when available.
 
+## Ending a phase
+Every phase skill ends with the same three lines, so the user always knows where they stand:
+- **Now you have:** the files or results this phase produced.
+- **Still open:** questions, gaps or blocked items carried forward (or "nothing").
+- **Next:** the recommended command, plus the workflow map from `plan.js map`.
+
 ## Traceability
 - Requirements: R-n, NFR-n. Decisions: ADR-n. Work items: ids from the profile prefixes.
 - Commits and PRs cite work item ids. Tasks cite requirement ids. ADRs cite what they affect.

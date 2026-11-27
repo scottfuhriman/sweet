@@ -41,7 +41,7 @@ const root = findRoot();
 if (!root) die('no .sweet/ folder found. Run /sweet:setup first.');
 const { dir, config, state } = load(root);
 const { spawnSync } = require('child_process');
-const noPlan = ['help', 'section', 'gate', 'gates', 'stop', 'tokens', 'commit-state'].includes(cmd) || (cmd === 'usage' && a1 !== '--tasks');
+const noPlan = ['map', 'help', 'section', 'gate', 'gates', 'stop', 'tokens', 'commit-state'].includes(cmd) || (cmd === 'usage' && a1 !== '--tasks');
 const plan = noPlan ? { items: [] } : loadPlan(dir);
 if (!plan) die('no .sweet/plan.yaml yet. Run /sweet:plan first.');
 const est = config.estimates || {};
@@ -156,6 +156,7 @@ function refuseWithoutGates(t, force, verb) {
     console.error(`plan: ${t.id} cannot move to ${verb} yet. Missing gate verdicts: ${missing.map((g) => (last[g] ? `${g} (${last[g]})` : g)).join(', ')}.`);
     console.error(`  run: plan.js finish ${t.id}   (tests and lint: plan.js check ${t.id}; reviews: plan.js gate ${t.id} <gate> <verdict>)`);
     console.error(`  override (the user decides, not you): plan.js done ${t.id} --force "<reason>"`);
+    console.error('  why this refuses: /sweet:help troubleshooting');
     process.exit(2);
   }
   appendLog('history.jsonl', { id: t.id, forced: force, missing });
@@ -310,7 +311,35 @@ function validate() {
   process.exit(errs.length ? 1 : 0);
 }
 
+// One line showing the whole workflow and where the project is, for the guide and status.
+function workflowMap() {
+  const p = loadPlan(dir);
+  const tasks = p ? p.items.filter(isTask) : [];
+  const n = (st) => tasks.filter((t) => t.status === st).length;
+  const phase = String(config.phase || 'setup');
+  const order = ['setup', 'discover', 'design', 'plan', 'build', 'ship', 'learn'];
+  const at = Math.max(0, order.indexOf(phase));
+  const has = {
+    setup: fs.existsSync(path.join(dir, 'config.yaml')),
+    discover: fs.existsSync(path.join(dir, 'prd.md')),
+    design: fs.existsSync(path.join(dir, 'architecture.md')) || fs.existsSync(path.join(dir, 'sources.yaml')),
+    plan: !!p,
+  };
+  const parts = order.map((ph, i) => {
+    let label = ph;
+    if (ph === 'discover' && fs.existsSync(path.join(dir, 'sources.yaml'))) label = 'import';
+    if (ph === 'build' && tasks.length) {
+      const extra = [n('review') && `${n('review')} waiting on merge`, n('blocked') && `${n('blocked')} blocked`].filter(Boolean).join(', ');
+      label += ` (${n('done')}/${tasks.length} done${extra ? ', ' + extra : ''})`;
+    }
+    if (i === at) return `[${label}]`;
+    return (i < at || has[ph]) ? `${label} ✓` : label;
+  });
+  return 'workflow: ' + parts.join(' > ') + '   ([ ] = you are here)';
+}
+
 function status() {
+  console.log(workflowMap());
   const tasks = items.filter(isTask);
   const count = {};
   for (const t of tasks) count[t.status || 'todo'] = (count[t.status || 'todo'] || 0) + 1;
@@ -350,6 +379,7 @@ const activeFile = path.join(state, 'active-task.json');
 switch (cmd) {
   case 'validate': validate(); break;
   case 'status': status(); break;
+  case 'map': console.log(workflowMap()); break;
   case 'next': {
     const parallel = a1 === '--parallel';
     const n = Number(parallel ? a2 : a1) || 1;
@@ -357,7 +387,7 @@ switch (cmd) {
     const cap = Number(config.git && config.git.max_unmerged) || 3;
     const waiting = items.filter((t) => isTask(t) && t.status === 'review');
     if (config.git && config.git.open_pr === true && waiting.length >= cap && !argv.includes('--ignore-cap')) {
-      console.error(`plan: ${waiting.length} tasks wait on unmerged PRs (${waiting.map((t) => t.id).join(', ')}), git.max_unmerged is ${cap}. Merge them, run plan.js merged, then plan.js next.`);
+      console.error(`plan: ${waiting.length} tasks wait on unmerged PRs (${waiting.map((t) => t.id).join(', ')}), git.max_unmerged is ${cap}. Merge them, run plan.js merged, then plan.js next. Why: /sweet:help troubleshooting`);
       process.exit(3);
     }
     let pick = readyItems(plan);
@@ -420,7 +450,7 @@ switch (cmd) {
   case 'gate': {
     const [, id, gate, verdict, ...cats] = argv;
     if (!id || !gate || !['pass', 'fail', 'warn'].includes(verdict)) die('usage: gate <id> <gate> <pass|fail|warn> [category ...]');
-    if (['tests', 'lint'].includes(gate)) die(`${gate} results are recorded by plan.js check ${id}, which runs the command itself`);
+    if (['tests', 'lint'].includes(gate)) die(`${gate} results are recorded by plan.js check ${id}, which runs the command itself (/sweet:help troubleshooting)`);
     const risk = readJsonFile(path.join(state, 'diffs', `${id}.json`));
     const diffHash = hashFile(path.join(state, 'diffs', `${id}.diff`));
     appendLog('gates.jsonl', Object.assign({ id, gate, verdict, categories: cats }, diffHash ? { diff_hash: diffHash } : {}, risk && risk.head ? { head: risk.head } : {}));
@@ -455,7 +485,7 @@ switch (cmd) {
     if (fi > 0 && !reason) die('--force needs a reason');
     if (a2 === 'done') { markDone(a1, reason); break; }
     if (a2 === 'review') refuseWithoutGates(need(a1), reason, 'review');
-    if (a2 === 'blocked') die(`use plan.js block ${a1} "<reason>" so the reason is logged`);
+    if (a2 === 'blocked') die(`use plan.js block ${a1} "<reason>" so the reason is logged (/sweet:help troubleshooting)`);
     setStatus(a1, a2);
     console.log(`${a1} -> ${a2}`);
     break;
@@ -560,7 +590,7 @@ switch (cmd) {
         const how = ['tests', 'lint'].includes(g) ? `plan.js check ${t.id}` : `review, then plan.js gate ${t.id} ${g} <pass|fail|warn>`;
         console.log(`- ${g}${c.last[g] ? ` (last: ${c.last[g]})` : ''}: ${why[g] || 'configured command'} -> ${how}`);
       }
-      console.log(`Then plan.js finish ${t.id} again. "stale" means the code changed after that verdict.`);
+      console.log(`Then plan.js finish ${t.id} again. "stale" means the code changed after that verdict. More: /sweet:help troubleshooting`);
       process.exit(2);
     }
     if (prMode()) {
