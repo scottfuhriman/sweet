@@ -75,6 +75,15 @@ A compaction shrinks the context, so the notices rearm, while the session total 
 
 Compaction does not reset the count. `/sweet:status usage` shows the totals for each session.
 
+## Bookkeeping the model cannot skip
+
+Packs, diffs and gate verdicts feed reviews, calibration and the retro, so they are enforced by scripts, not left to instructions:
+
+- `plan.js finish <id>` runs diff-risk, lists the reviews the change still needs, and marks the task done only when each has a verdict recorded with `plan.js gate`. `plan.js done` refuses the same way unless given `--force "<reason>"`, which is logged.
+- Generated state (packs, diffs, gates, history, active task) always lands in the main checkout's `.sweet/state/`, even when a builder works in a git worktree. `SWEET_STATE_DIR` overrides.
+- After a `git commit` or `gh pr create` for the active task with no gate recorded, the hook adds a one-line reminder.
+- `plan.js audit` lists done tasks missing a pack, diff, gate verdict or commit; L4 batches run it before their report. `plan.js status` also says when the tracker is local next to a GitHub or GitLab remote, so nobody expects issues that are not being created.
+
 ## Individual and team use
 
 `team.mode: team` gives each person initials in a git-ignored `.sweet/local.yaml`. New ids carry those initials (T-AB-7, Q-AB-3), each epic gets its own plan file in `.sweet/plan/`, append-only logs use git's union merge, and personal state stays out of git. Together these keep merge conflicts rare.
@@ -90,9 +99,9 @@ Hours come from token estimates (`estimates.hours_per_100k_tokens`, default 2). 
 ## Scripts
 
 ```
-node scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id>|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate ...|gates|trace|graph|calibrate|usage [n]
+node scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id> [--save]|finish <id>|audit|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate ...|gates|trace|graph|calibrate|usage [n]
 node scripts/run-check.js -- <command>
-node scripts/diff-risk.js <id> [range|--staged]
+node scripts/diff-risk.js [id] [range|--staged]
 node scripts/licenses.js [--stdin]
 node scripts/help.js [topic|all]
 ```
@@ -104,7 +113,7 @@ node --test tests/*.test.js      # fast: YAML reader, plan.js, hooks in every in
 claude plugin eval . --allow-tools Write Edit   # model-graded scenarios in evals/ (real model calls, about $0.60 per single run)
 ```
 
-The eval cases do not grant shell tools. On Windows the eval runner refuses a shell grant because it has no sandbox there, so the skills under test are expected to fall back to Read and Grep.
+Most eval cases do not grant shell tools, because on Windows the eval runner refuses a shell grant (it has no sandbox there), so those skills fall back to Read and Grep. The `build-records-gates` case (tag `needs-shell`) does need Bash to run the scripts it checks, so run it on Linux or macOS: `claude plugin eval . --case build-records-gates --allow-tools Write Edit Bash Agent`.
 
 The hook tests run the same transcript through the Node, sh + awk and PowerShell versions, so the three stay in step.
 

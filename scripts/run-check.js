@@ -17,7 +17,7 @@ if (!cmd) { console.error('usage: run-check.js [--lines N] [--log FILE] -- <comm
 const opt = (k, d) => { const i = opts.indexOf(k); return i >= 0 ? opts[i + 1] : d; };
 const tailN = Number(opt('--lines', 20));
 const root = findRoot() || process.cwd();
-const logFile = path.resolve(root, opt('--log', path.join(fs.existsSync(path.join(root, '.sweet')) ? '.sweet/state' : '.', 'last-check.log')));
+const logFile = path.resolve(root, opt('--log', fs.existsSync(path.join(root, '.sweet')) ? path.join(require('./lib/state').stateDir(root), 'last-check.log') : 'last-check.log'));
 
 const t0 = Date.now();
 const r = spawnSync(cmd, { shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });

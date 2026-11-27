@@ -127,6 +127,9 @@ diff-risk.js computes the diff once and picks reviews by risk: small changes get
 security review runs when the change touches auth, input, secrets, network, exec or dependency manifests.
 Reviewers run on the models in config (models section; defaults Sonnet, security on your session model).
 Results are logged with plan.js gate, and test output goes through run-check.js so only failures come back.
+plan.js finish <id> marks a task done only when every gate diff-risk asked for has a recorded verdict; plan.js audit lists done
+tasks missing a pack, diff, gate verdict or commit. Generated state always goes to the main checkout, even from a worktree.
+Turn the done check off with quality.require_gates: false.
 
 ## licenses
 keywords: license, spdx, dependency, oss, scan
@@ -156,9 +159,9 @@ state/ active task, handoffs, history.jsonl | metrics/sessions/ token usage per 
 
 ## scripts
 keywords: plan.js, licenses.js, cli, node
-node <root>/scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id>|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate <id> <gate> <verdict> [cats]|gates [id]|trace|graph|calibrate|usage [n]
+node <root>/scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id> [--save]|finish <id>|audit|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate <id> <gate> <verdict> [cats]|gates [id]|trace|graph|calibrate|usage [n]
 node <root>/scripts/run-check.js -- <test or lint command>     failures and a short tail only
-node <root>/scripts/diff-risk.js <id> [range|--staged]          saved diff plus which reviews to run
+node <root>/scripts/diff-risk.js [id] [range|--staged]        saved diff plus which reviews to run (id defaults to the active task)
 Hooks: hooks/run.sh picks sh + awk on Linux and macOS, Node or else PowerShell on Windows.
 node <root>/scripts/licenses.js [--stdin]
 node <root>/scripts/help.js [topic|all]

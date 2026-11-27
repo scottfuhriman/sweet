@@ -1,16 +1,34 @@
 #!/usr/bin/env node
 'use strict';
 // Compute a change's diff once, save it for the reviewers, and decide which review gates it needs.
-// Usage: node diff-risk.js <id> [git range | --staged]    (default range: base_branch...HEAD plus uncommitted work)
+// Usage: node diff-risk.js [id] [git range | --staged | --cached]    (default range: base_branch...HEAD plus uncommitted work)
+//   id defaults to the active task. Saves state/diffs/<id>.diff and <id>.json in the main checkout.
 // Output (JSON): files, lines changed, the saved diff path, and gates: which reviews to run and why.
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { findRoot, load } = require('./lib/state');
+const { findRoot, load, readJson } = require('./lib/state');
 
-const [id = 'adhoc', range] = process.argv.slice(2);
+const USAGE = 'usage: diff-risk.js [id] [git range | --staged]   (id defaults to the active task)';
 const root = findRoot() || process.cwd();
-const { dir, config } = fs.existsSync(path.join(root, '.sweet')) ? load(root) : { dir: path.join(root, '.sweet'), config: {} };
+const { config, state } = fs.existsSync(path.join(root, '.sweet')) ? load(root) : { config: {}, state: path.join(root, '.sweet', 'state') };
+let args = process.argv.slice(2).map((a) => (a === '--cached' ? '--staged' : a));
+if (args.includes('-h') || args.includes('--help')) { console.log(USAGE); process.exit(0); }
+const bad = args.find((a) => a.startsWith('-') && a !== '--staged');
+if (bad) { console.error(`diff-risk: unknown option ${bad}
+${USAGE}`); process.exit(1); }
+const looksLikeRange = (a) => a === '--staged' || /\.\.|^[0-9a-f]{7,40}$|^HEAD|^origin\//.test(a);
+let id = args[0] && !looksLikeRange(args[0]) ? args.shift() : null;
+const range = args[0];
+if (args.length > 1) { console.error(`diff-risk: too many arguments
+${USAGE}`); process.exit(1); }
+if (!id) {
+  const a = readJson(path.join(state, 'active-task.json'), null);
+  id = a && a.id ? String(a.id) : 'adhoc';
+  if (id === 'adhoc') console.error('diff-risk: no task id and no active task; saving as adhoc');
+}
+if (!/^[A-Za-z0-9][\w.-]*$/.test(id)) { console.error(`diff-risk: "${id}" is not a task id
+${USAGE}`); process.exit(1); }
 const git = (...a) => {
   const r = spawnSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return r.status === 0 ? r.stdout : '';
@@ -55,8 +73,10 @@ if (configured.includes('security-review') && (reasons.length || config.quality?
 if (manifests.length && configured.includes('license')) gates.push({ gate: 'license', why: 'manifest changed' });
 if (manifests.length && configured.includes('deps')) gates.push({ gate: 'deps', why: 'manifest changed' });
 
-const diffFile = path.join(dir, 'state', 'diffs', `${id}.diff`);
+const diffFile = path.join(state, 'diffs', `${id}.diff`);
 fs.mkdirSync(path.dirname(diffFile), { recursive: true });
 fs.writeFileSync(diffFile, diff);
 const skipped = configured.filter((g) => ['spec-review', 'code-review', 'security-review', 'license', 'deps'].includes(g) && !gates.some((x) => x.gate === g || (x.gate === 'spec-code-review' && /^(spec|code)-review$/.test(g))));
-console.log(JSON.stringify({ id, files, added, removed, diff: path.relative(root, diffFile).replace(/\\/g, '/'), gates, skipped }, null, 1));
+const result = { id, files, added, removed, diff: diffFile.split(path.sep).join('/'), gates, skipped };
+fs.writeFileSync(path.join(state, 'diffs', `${id}.json`), JSON.stringify(result));
+console.log(JSON.stringify(result, null, 1));

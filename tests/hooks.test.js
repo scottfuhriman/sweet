@@ -53,6 +53,15 @@ for (const rt of runtimes) {
     assert.strictEqual(row.session, 'abc');
   });
 
+  test(`${rt.name}: commit without a recorded gate gets a reminder`, { skip: !rt.ok && `${rt.name} not installed` }, () => {
+    const cwd = project({ 'state/active-task.json': '{"id":"T-7"}' });
+    const post = (command) => ctx(rt.exec('post', JSON.stringify({ cwd, session_id: 'n', tool_name: 'Bash', tool_input: { command } })));
+    assert.strictEqual(post('git status'), '');
+    assert.match(post('git commit -m "feat(T-7): x"'), /^sweet: T-7 was committed with no review gate recorded\. Run plan\.js finish T-7/);
+    fs.writeFileSync(path.join(cwd, '.sweet/state/gates.jsonl'), '{"ts":"x","id":"T-7","gate":"code-review","verdict":"pass","categories":[]}\n');
+    assert.strictEqual(post('git commit -m "feat(T-7): x"'), '');
+  });
+
   test(`${rt.name}: session brief`, { skip: !rt.ok && `${rt.name} not installed` }, () => {
     const cwd = project({ 'config.yaml': 'phase: build\nautomation:\n  level: L2\n', 'plan.yaml': PLAN });
     const out = ctx(rt.exec('brief', JSON.stringify({ cwd })));

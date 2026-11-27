@@ -23,6 +23,20 @@ function findRoot(start) {
   }
 }
 
+// Generated state (packs, diffs, gates, history, active task) always lives in the main checkout,
+// so work done inside a git worktree is not lost when the worktree goes away.
+// SWEET_STATE_DIR overrides; otherwise git's common dir points at the main checkout.
+function stateDir(root) {
+  if (process.env.SWEET_STATE_DIR) return path.resolve(process.env.SWEET_STATE_DIR);
+  const local = path.join(root, '.sweet', 'state');
+  const r = require('child_process').spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8' });
+  if (r.status !== 0 || !r.stdout.trim()) return local;
+  const common = path.resolve(root, r.stdout.trim());
+  if (path.basename(common) !== '.git') return local;
+  const main = path.dirname(common);
+  return fs.existsSync(path.join(main, '.sweet')) ? path.join(main, '.sweet', 'state') : local;
+}
+
 function readYaml(file, fallback) {
   try { return parse(fs.readFileSync(file, 'utf8')); } catch (e) {
     if (e.code === 'ENOENT') return fallback;
@@ -34,7 +48,7 @@ function load(root) {
   const dir = path.join(root, '.sweet');
   const config = readYaml(path.join(dir, 'config.yaml'), {}) || {};
   config.budget = Object.assign({}, DEFAULT_BUDGET, config.budget || {});
-  return { dir, config };
+  return { dir, config, state: stateDir(root) };
 }
 
 function readJson(file, fallback) {
@@ -68,4 +82,4 @@ function loadPlan(dir) {
   return found ? { items } : null;
 }
 
-module.exports = { findRoot, load, loadPlan, readYaml, readJson, writeJson, readStdin, DEFAULT_BUDGET };
+module.exports = { findRoot, stateDir, load, loadPlan, readYaml, readJson, writeJson, readStdin, DEFAULT_BUDGET };

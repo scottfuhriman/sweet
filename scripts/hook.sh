@@ -74,7 +74,18 @@ if [ "$mode" = brief ]; then
   out SessionStart "sweet plugin root: $PLUGIN\\nsweet: phase=$(cfg '' phase setup) automation=$(cfg automation level L1) $work.$act /sweet:guide for next steps."
 fi
 
-[ "$(cfg budget enforce true)" = false ] && exit 0
+# Commit or PR for the active task with no gate verdict recorded: remind at the moment of the slip.
+nudge=
+if [ "$mode" = post ] && [ -n "$active" ]; then
+  case "$(jget command)" in
+    *"git commit"*|*"gh pr create"*|*"glab mr create"*)
+      grep -q "\"id\":\"$active\"" "$D/state/gates.jsonl" 2>/dev/null ||
+        nudge="sweet: $active was committed with no review gate recorded. Run plan.js finish $active to see which reviews it needs, record each with plan.js gate, and do not mark it done until finish passes. " ;;
+  esac
+fi
+quiet() { [ -n "$nudge" ] && out PostToolUse "$nudge"; exit 0; }
+
+[ "$(cfg budget enforce true)" = false ] && quiet
 tp=$(jget transcript_path)
 sid=$(jget session_id); [ -n "$sid" ] || sid=default
 SF="$D/state/guard/$sid.env"
@@ -131,12 +142,12 @@ lv=$1 pct=$2
 prev=$level
 level=$lv   # may drop after a compaction, so the notices rearm
 save
-[ "$lv" -le "$prev" ] && exit 0
+[ "$lv" -le "$prev" ] && quiet
 h=".sweet/state/handoff/${active:-session}.md"
 spent="Session total so far: $total uncached tokens."
 tail='Tell the user this in one line, then follow their choice. Do not stop work on your own.'
 case "$lv" in
-  1) out PostToolUse "sweet budget: context $window of $ceiling tokens ($pct%). $spent Prefer targeted reads (grep, line ranges, plan.js section) and keep tool output small." ;;
-  2) out PostToolUse "sweet budget: context at $pct% of the $ceiling token ceiling. $spent A good point to checkpoint is coming up: finish the current unit, run tests, write $h, and offer to continue in a fresh session. $tail" ;;
-  *) out PostToolUse "sweet budget: context at $pct% of the $ceiling token ceiling, past the limit. $spent Continuing in this session is allowed, but effectiveness may drop and error rates may rise as context grows. Recommend writing $h and resuming in a fresh session. $tail" ;;
+  1) out PostToolUse "${nudge}sweet budget: context $window of $ceiling tokens ($pct%). $spent Prefer targeted reads (grep, line ranges, plan.js section) and keep tool output small." ;;
+  2) out PostToolUse "${nudge}sweet budget: context at $pct% of the $ceiling token ceiling. $spent A good point to checkpoint is coming up: finish the current unit, run tests, write $h, and offer to continue in a fresh session. $tail" ;;
+  *) out PostToolUse "${nudge}sweet budget: context at $pct% of the $ceiling token ceiling, past the limit. $spent Continuing in this session is allowed, but effectiveness may drop and error rates may rise as context grows. Recommend writing $h and resuming in a fresh session. $tail" ;;
 esac

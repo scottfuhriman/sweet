@@ -20,7 +20,20 @@ const root = findRoot(input.cwd);
 if (!root) process.exit(0);
 const { dir, config } = load(root);
 const b = config.budget;
-if (b.enforce === false) process.exit(0);
+
+// Commit or PR for the active task with no gate verdict recorded: remind once per call, at the moment of the slip.
+let nudge = '';
+if (mode === 'post') {
+  const cmd = String((input.tool_input && input.tool_input.command) || '');
+  const act = readJson(path.join(dir, 'state', 'active-task.json'), null);
+  if (act && act.id && /git commit|gh pr create|glab mr create/.test(cmd)) {
+    let g = '';
+    try { g = fs.readFileSync(path.join(dir, 'state', 'gates.jsonl'), 'utf8'); } catch { /* none */ }
+    if (!g.includes(`"id":"${act.id}"`)) nudge = `sweet: ${act.id} was committed with no review gate recorded. Run plan.js finish ${act.id} to see which reviews it needs, record each with plan.js gate, and do not mark it done until finish passes. `;
+  }
+}
+const emit = (msg) => { process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: nudge + msg } })); process.exit(0); };
+if (b.enforce === false) { if (nudge) emit(''); process.exit(0); }
 
 // state line: "offset total lastId lastVal window level"
 const key = input.session_id || 'default';
@@ -93,7 +106,7 @@ const level = ratio >= 1 ? 3 + Math.floor((ratio - 1) / 0.1)
 const notify = level > s.level;
 s.level = level; // may drop after a compaction, so the notices rearm
 save();
-if (!notify) process.exit(0);
+if (!notify) { if (nudge) emit(''); process.exit(0); }
 
 const handoff = `.sweet/state/handoff/${taskId || 'session'}.md`;
 const spent = `Session total so far: ${s.total} uncached tokens.`;
@@ -108,4 +121,4 @@ if (level === 1) {
   msg = `sweet budget: context at ${pct}% of the ${ceiling} token ceiling, past the limit. ${spent} Continuing in this session is allowed, but effectiveness ` +
     `may drop and error rates may rise as context grows. Recommend writing ${handoff} and resuming in a fresh session. ${tail}`;
 }
-process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: msg } }));
+emit(msg);

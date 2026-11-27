@@ -8,11 +8,14 @@
 //   show <id>             one item as compact JSON (its context pack)
 //   start <id>            mark doing and record the active task
 //   set <id> <status>     change status (todo|doing|review|done|blocked|dropped)
-//   done <id>             mark done and clear the active task
+//   done <id> [--force "<reason>"]   mark done; refuses while required review gates lack a recorded verdict
+//   finish <id>           run diff-risk if needed, check every required gate is recorded, then mark done
+//   audit                 list done tasks missing a pack, saved diff, gate record or commit
 //   checkpoint <id>       keep status, clear active task, note that a handoff exists
 //   trace                 requirement -> tasks -> status table
 //   graph                 mermaid dependency graph
-//   pack <id>             the task plus only the document sections it references (builder and reviewer input)
+//   pack <id> [--save]    the task plus only the document sections it references (builder and reviewer input);
+//                         --save writes state/packs/<id>.md in the main checkout and prints only the path
 //   section <file> <h>    one markdown section by heading
 //   next --parallel <n>   up to n ready tasks whose context.files do not overlap (for L3 and L4)
 //   gate <id> <gate> <pass|fail|warn> [categories]   record a gate result in state/gates.jsonl
@@ -30,7 +33,8 @@ const argv = process.argv.slice(2);
 const [cmd, a1, a2] = argv;
 const root = findRoot();
 if (!root) die('no .sweet/ folder found. Run /sweet:setup first.');
-const { dir, config } = load(root);
+const { dir, config, state } = load(root);
+const { spawnSync } = require('child_process');
 const plan = ['usage', 'help', 'section', 'gate', 'gates'].includes(cmd) ? { items: [] } : loadPlan(dir);
 if (!plan) die('no .sweet/plan.yaml yet. Run /sweet:plan first.');
 const est = config.estimates || {};
@@ -46,6 +50,35 @@ function readLines(file) {
 }
 function die(m) { console.error('plan: ' + m); process.exit(1); }
 function need(id) { const t = byId.get(String(id)); if (!t) die(`unknown id ${id}`); return t; }
+
+// Review gates a task needs (saved by diff-risk.js) and which still lack a pass or warn verdict.
+function gateCheck(id) {
+  const risk = (() => { try { return JSON.parse(fs.readFileSync(path.join(state, 'diffs', `${id}.json`), 'utf8')); } catch { return null; } })();
+  if (!risk) return { risk: null, missing: ['diff-risk (not run)'] };
+  const last = {};
+  for (const r of readLines(path.join(state, 'gates.jsonl'))) if (r.id === String(id)) last[r.gate] = r.verdict;
+  const ok = (g) => ['pass', 'warn'].includes(last[g]);
+  const missing = risk.gates.map((g) => g.gate).filter((g) => !(ok(g) || (g === 'spec-code-review' && ok('spec-review') && ok('code-review'))));
+  return { risk, missing, last };
+}
+const gatesRequired = () => !(config.quality && config.quality.require_gates === false);
+
+function markDone(id, force) {
+  const t = need(id);
+  if (isTask(t) && gatesRequired()) {
+    const { missing } = gateCheck(t.id);
+    if (missing.length && !force) {
+      console.error(`plan: ${t.id} is not done yet. Missing gate verdicts: ${missing.join(', ')}.`);
+      console.error(`  run: node plan.js finish ${t.id}   (or record results with plan.js gate ${t.id} <gate> <pass|fail|warn>)`);
+      console.error(`  to override: plan.js done ${t.id} --force "<reason>"`);
+      process.exit(2);
+    }
+    if (missing.length) fs.appendFileSync(path.join(state, 'history.jsonl'), JSON.stringify({ ts: new Date().toISOString(), id: t.id, forced: force, missing }) + '\n');
+  }
+  setStatus(id, 'done');
+  try { fs.unlinkSync(activeFile); } catch { /* none */ }
+  console.log(`done ${id}`);
+}
 
 function setStatus(id, status) {
   if (!STATUSES.includes(status)) die(`status must be one of ${STATUSES.join(', ')}`);
@@ -70,7 +103,7 @@ function setStatus(id, status) {
   const line = ' '.repeat(col) + 'status: ' + status;
   if (at >= 0) lines[at] = line; else lines.splice(start + 1, 0, line);
   fs.writeFileSync(planFile, lines.join(eol));
-  const hist = path.join(dir, 'state', 'history.jsonl');
+  const hist = path.join(state, 'history.jsonl');
   fs.mkdirSync(path.dirname(hist), { recursive: true });
   fs.appendFileSync(hist, JSON.stringify({ ts: new Date().toISOString(), id: t.id, from: t.status, to: status }) + '\n');
   t.status = status;
@@ -173,9 +206,18 @@ function status() {
   if (blocked.length) console.log('blocked: ' + blocked.map((t) => t.id).join(', '));
   const ready = readyItems(plan).map((t) => t.id);
   console.log('ready: ' + (ready.join(', ') || 'none'));
+  // Local tracker next to a hosted remote: say so, since no issues are being created.
+  const kind = (config.tracker && config.tracker.kind) || 'local';
+  if (kind === 'local') {
+    const r = spawnSync('git', ['remote', '-v'], { cwd: root, encoding: 'utf8' });
+    const host = /github\.com/.test(r.stdout || '') ? 'GitHub' : /gitlab/.test(r.stdout || '') ? 'GitLab' : null;
+    if (host) console.log(`tracker: local, so no ${host} issues are created for tasks. /sweet:sync publishes them; /sweet:setup tracker switches.`);
+  }
+  const d = items.filter((t) => isTask(t) && t.status === 'done').filter((t) => isTask(t) && gatesRequired() && gateCheck(t.id).missing.length);
+  if (d.length) console.log(`audit: ${d.length} done task(s) missing gate verdicts (${d.slice(0, 5).map((t) => t.id).join(', ')}). plan.js audit for details.`);
 }
 
-const activeFile = path.join(dir, 'state', 'active-task.json');
+const activeFile = path.join(state, 'active-task.json');
 switch (cmd) {
   case 'validate': validate(); break;
   case 'status': status(); break;
@@ -221,7 +263,12 @@ switch (cmd) {
       if (rows.length) out.push('', '## Glossary terms used', '| Term | Meaning | Not to be confused with | Code name |', '|---|---|---|---|', ...rows);
     } catch { /* no glossary */ }
     if ((ctx.files || []).length) out.push('', '## Files to read or create', ...ctx.files.map((f) => `- ${f}${fs.existsSync(path.resolve(root, f)) ? '' : ' (new)'}`));
-    console.log(out.join('\n'));
+    if (argv.includes('--save')) {
+      const f = path.join(state, 'packs', `${t.id}.md`);
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, out.join('\n') + '\n');
+      console.log(f.split(path.sep).join('/'));
+    } else console.log(out.join('\n'));
     break;
   }
   case 'section': {
@@ -237,14 +284,14 @@ switch (cmd) {
   case 'gate': {
     const [, id, gate, verdict, ...cats] = argv;
     if (!id || !gate || !['pass', 'fail', 'warn'].includes(verdict)) die('usage: gate <id> <gate> <pass|fail|warn> [category ...]');
-    const f = path.join(dir, 'state', 'gates.jsonl');
+    const f = path.join(state, 'gates.jsonl');
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.appendFileSync(f, JSON.stringify({ ts: new Date().toISOString(), id, gate, verdict, categories: cats }) + '\n');
     console.log(`recorded ${gate} ${verdict} for ${id}`);
     break;
   }
   case 'gates': {
-    const rows = readLines(path.join(dir, 'state', 'gates.jsonl')).filter((r) => !a1 || r.id === a1);
+    const rows = readLines(path.join(state, 'gates.jsonl')).filter((r) => !a1 || r.id === a1);
     const by = {}, cats = {};
     for (const r of rows) {
       const k = r.gate;
@@ -265,11 +312,47 @@ switch (cmd) {
     console.log(`started ${a1}`);
     break;
   case 'set': setStatus(a1, a2); console.log(`${a1} -> ${a2}`); break;
-  case 'done':
-    setStatus(a1, 'done');
-    try { fs.unlinkSync(activeFile); } catch { /* none */ }
-    console.log(`done ${a1}`);
+  case 'done': {
+    const fi = argv.indexOf('--force');
+    const reason = fi > 0 ? (argv[fi + 1] || '').trim() : null;
+    if (fi > 0 && !reason) die('--force needs a reason, e.g. --force "docs only, no review needed"');
+    markDone(a1, reason);
     break;
+  }
+  case 'finish': {
+    const t = need(a1);
+    let c = gateCheck(t.id);
+    if (!c.risk) {
+      const r = spawnSync(process.execPath, [path.join(__dirname, 'diff-risk.js'), String(t.id)], { cwd: root, encoding: 'utf8' });
+      if (r.status !== 0) die(`diff-risk failed: ${r.stderr.trim()}`);
+      c = gateCheck(t.id);
+    }
+    if (c.missing.length) {
+      console.log(`${t.id} needs these gates before done (diff: .sweet/state/diffs/${t.id}.diff):`);
+      for (const g of c.risk.gates) if (c.missing.includes(g.gate)) console.log(`- ${g.gate}${c.last[g.gate] ? ` (last verdict: ${c.last[g.gate]})` : ''}: ${g.why}`);
+      console.log(`Run each review, then: plan.js gate ${t.id} <gate> <pass|fail|warn> [categories], then plan.js finish ${t.id} again.`);
+      process.exit(2);
+    }
+    markDone(t.id, null);
+    break;
+  }
+  case 'audit': {
+    const gitLog = (id) => { const r = spawnSync('git', ['log', '--oneline', '-F', `--grep=${id}`, '-n', '1'], { cwd: root, encoding: 'utf8' }); return r.status === 0 && r.stdout.trim(); };
+    const rows = [];
+    for (const t of items.filter((x) => isTask(x) && x.status === 'done')) {
+      const miss = [];
+      if (!fs.existsSync(path.join(state, 'packs', `${t.id}.md`))) miss.push('pack');
+      if (!fs.existsSync(path.join(state, 'diffs', `${t.id}.diff`))) miss.push('diff');
+      const g = gateCheck(t.id).missing;
+      if (g.length) miss.push('gates: ' + g.join(' '));
+      if (!gitLog(t.id)) miss.push('commit citing id');
+      if (miss.length) rows.push(`| ${t.id} | ${miss.join('; ')} |`);
+    }
+    if (!rows.length) { console.log('audit: every done task has its pack, diff, gate verdicts and commit.'); break; }
+    console.log(['| task | missing |', '|---|---|', ...rows].join('\n'));
+    console.log(`${rows.length} done task(s) incomplete. Packs: plan.js pack <id> --save. Diffs and gates: plan.js finish <id> after the reviews.`);
+    break;
+  }
   case 'checkpoint':
     need(a1);
     try { fs.unlinkSync(activeFile); } catch { /* none */ }
@@ -298,7 +381,7 @@ switch (cmd) {
   }
   case 'calibrate': {
     // actual hours per 100k estimated tokens, from first "doing" to "done" in history (median)
-    const rows = readLines(path.join(dir, 'state', 'history.jsonl'));
+    const rows = readLines(path.join(state, 'history.jsonl'));
     const start = new Map(), rates = [];
     for (const r of rows) {
       if (r.to === 'doing' && !start.has(r.id)) start.set(r.id, Date.parse(r.ts));

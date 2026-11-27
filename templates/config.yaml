@@ -75,6 +75,7 @@ quality:
   coverage_min: 0
   security_review: auto      # auto: only when diff-risk.js flags the change | always
   combined_review_max_lines: 40   # changes this small get one spec+code reviewer
+  require_gates: true        # plan.js done and finish refuse while a required review has no recorded verdict
   test_command: ""
   lint_command: ""
 

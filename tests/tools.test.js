@@ -94,7 +94,7 @@ test('diff-risk: small safe change gets one combined reviewer, risky change gets
   let r = JSON.parse(node('diff-risk.js', ['T-1'], { cwd }).out);
   assert.deepStrictEqual(r.gates.map((g) => g.gate), ['spec-code-review']);
   assert.ok(r.skipped.includes('security-review'));
-  assert.ok(fs.existsSync(path.join(cwd, r.diff)));
+  assert.ok(fs.existsSync(path.resolve(cwd, r.diff)));
 
   fs.mkdirSync(path.join(cwd, 'src'));
   fs.writeFileSync(path.join(cwd, 'src', 'auth.js'), Array.from({ length: 50 }, (_, i) => `const password${i} = process.env.P;`).join('\n'));
@@ -115,4 +115,54 @@ test('licenses.js counts direct dependencies across ecosystems', () => {
   assert.match(r.out, /direct dependencies: pip 2, go 1, cargo 2/);
   assert.match(r.out, /BUDGET\s+5 direct dependencies exceeds max_direct 4/);
   assert.strictEqual(r.code, 1);
+});
+
+test('diff-risk rejects a flag where the id belongs and takes the id from the active task', () => {
+  const cwd = project({ 'plan.yaml': PLAN });
+  const git = (...a) => run('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { cwd });
+  git('init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), '1\n');
+  git('add', '.'); git('commit', '-q', '-m', 'init');
+  assert.strictEqual(node('diff-risk.js', ['--bogus'], { cwd }).code, 1);
+  node('plan.js', ['start', 'T-1'], { cwd });
+  fs.writeFileSync(path.join(cwd, 'a.txt'), '2\n');
+  git('add', '.');
+  const r = JSON.parse(node('diff-risk.js', ['--cached'], { cwd }).out);
+  assert.strictEqual(r.id, 'T-1');
+  assert.ok(fs.existsSync(path.join(cwd, '.sweet/state/diffs/T-1.diff')));
+});
+
+test('finish runs diff-risk, lists missing gates, then marks done; audit reports gaps', () => {
+  const cwd = project({ 'plan.yaml': PLAN });
+  const git = (...a) => run('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { cwd });
+  git('init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), '1\n');
+  git('add', '.'); git('commit', '-q', '-m', 'init');
+  node('plan.js', ['start', 'T-1'], { cwd });
+  fs.writeFileSync(path.join(cwd, 'a.txt'), '2\n');
+  let r = node('plan.js', ['finish', 'T-1'], { cwd });
+  assert.strictEqual(r.code, 2);
+  assert.match(r.out, /spec-code-review/);
+  node('plan.js', ['gate', 'T-1', 'spec-code-review', 'pass'], { cwd });
+  r = node('plan.js', ['finish', 'T-1'], { cwd });
+  assert.strictEqual(r.code, 0, r.err);
+  const a = node('plan.js', ['audit'], { cwd }).out;
+  assert.match(a, /T-1 \| pack; commit citing id/);
+  node('plan.js', ['pack', 'T-1', '--save'], { cwd });
+  git('commit', '-q', '-am', 'feat(T-1): x');
+  assert.match(node('plan.js', ['audit'], { cwd }).out, /every done task/);
+});
+
+test('state written from a git worktree lands in the main checkout', () => {
+  const cwd = project({ 'plan.yaml': PLAN });
+  const git = (...a) => run('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { cwd });
+  git('init', '-q', '-b', 'main');
+  git('add', '.'); git('commit', '-q', '-m', 'init');
+  const wt = cwd + '-wt';
+  git('worktree', 'add', '-q', wt, '-b', 'task');
+  node('plan.js', ['pack', 'T-1', '--save'], { cwd: wt });
+  node('plan.js', ['gate', 'T-1', 'code-review', 'pass'], { cwd: wt });
+  assert.ok(fs.existsSync(path.join(cwd, '.sweet/state/packs/T-1.md')));
+  assert.ok(fs.existsSync(path.join(cwd, '.sweet/state/gates.jsonl')));
+  assert.ok(!fs.existsSync(path.join(wt, '.sweet/state/gates.jsonl')));
 });

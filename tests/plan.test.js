@@ -38,12 +38,15 @@ test('next respects deps, status edits keep comments and record history', () => 
   assert.match(node('plan.js', ['next', '5'], { cwd }).out, /^T-1\t/);
   node('plan.js', ['start', 'T-1'], { cwd });
   assert.ok(fs.existsSync(path.join(cwd, '.sweet/state/active-task.json')));
-  node('plan.js', ['done', 'T-1'], { cwd });
+  assert.strictEqual(node('plan.js', ['done', 'T-1'], { cwd }).code, 2, 'done refuses without gate verdicts');
+  assert.strictEqual(node('plan.js', ['done', 'T-1', '--force'], { cwd }).code, 1, '--force needs a reason');
+  assert.strictEqual(node('plan.js', ['done', 'T-1', '--force', 'test fixture'], { cwd }).code, 0);
   assert.match(node('plan.js', ['next', '5'], { cwd }).out, /^T-2\t/);
   const text = fs.readFileSync(path.join(cwd, '.sweet/plan.yaml'), 'utf8');
   assert.match(text, /# inline comment/);
   const hist = fs.readFileSync(path.join(cwd, '.sweet/state/history.jsonl'), 'utf8').trim().split('\n');
-  assert.strictEqual(hist.length, 2);
+  assert.strictEqual(hist.length, 3);
+  assert.match(hist[1], /"forced":"test fixture"/);
 });
 
 test('team mode reads plan/*.yaml and edits the right file', () => {

@@ -72,7 +72,16 @@ if ($Mode -eq 'brief') {
   Out-Hook 'SessionStart' "sweet plugin root: $plugin`nsweet: phase=$(Get-Cfg '' 'phase' 'setup') automation=$(Get-Cfg 'automation' 'level' 'L1') $work.$act /sweet:guide for next steps."
 }
 
-if ((Get-Cfg 'budget' 'enforce' 'true') -eq 'false') { exit 0 }
+# Commit or PR for the active task with no gate verdict recorded: remind at the moment of the slip.
+$nudge = ''
+if ($Mode -eq 'post' -and $active -and "$($in.tool_input.command)" -match 'git commit|gh pr create|glab mr create') {
+  $gf = Join-Path $D 'state/gates.jsonl'
+  $g = if (Test-Path $gf) { [System.IO.File]::ReadAllText($gf) } else { '' }
+  if (-not $g.Contains("`"id`":`"$active`"")) { $nudge = "sweet: $active was committed with no review gate recorded. Run plan.js finish $active to see which reviews it needs, record each with plan.js gate, and do not mark it done until finish passes. " }
+}
+function Exit-Quiet { if ($nudge) { Out-Hook 'PostToolUse' $nudge }; exit 0 }
+
+if ((Get-Cfg 'budget' 'enforce' 'true') -eq 'false') { Exit-Quiet }
 $sid = if ($in.session_id) { $in.session_id } else { 'default' }
 $gdir = Join-Path $D 'state/guard'
 New-Item -ItemType Directory -Force $gdir | Out-Null
@@ -136,13 +145,13 @@ $lv = if ($ratio -ge 1) { 3 + [int][math]::Floor(($ratio - 1) / 0.1) }
   elseif ($ratio -ge [double](Get-Cfg 'budget' 'warn_at' '0.7')) { 1 } else { 0 }
 $prev = $level
 $level = $lv; Save-State   # may drop after a compaction, so the notices rearm
-if ($lv -le $prev) { exit 0 }
+if ($lv -le $prev) { Exit-Quiet }
 $h = ".sweet/state/handoff/$(if ($active) { $active } else { 'session' }).md"
 $spent = "Session total so far: $total uncached tokens."
 $tail = 'Tell the user this in one line, then follow their choice. Do not stop work on your own.'
 $ce = [long]$ceiling
 switch ($lv) {
-  1 { Out-Hook 'PostToolUse' "sweet budget: context $window of $ce tokens ($pct%). $spent Prefer targeted reads (grep, line ranges, plan.js section) and keep tool output small." }
-  2 { Out-Hook 'PostToolUse' "sweet budget: context at $pct% of the $ce token ceiling. $spent A good point to checkpoint is coming up: finish the current unit, run tests, write $h, and offer to continue in a fresh session. $tail" }
-  default { Out-Hook 'PostToolUse' "sweet budget: context at $pct% of the $ce token ceiling, past the limit. $spent Continuing in this session is allowed, but effectiveness may drop and error rates may rise as context grows. Recommend writing $h and resuming in a fresh session. $tail" }
+  1 { Out-Hook 'PostToolUse' "${nudge}sweet budget: context $window of $ce tokens ($pct%). $spent Prefer targeted reads (grep, line ranges, plan.js section) and keep tool output small." }
+  2 { Out-Hook 'PostToolUse' "${nudge}sweet budget: context at $pct% of the $ce token ceiling. $spent A good point to checkpoint is coming up: finish the current unit, run tests, write $h, and offer to continue in a fresh session. $tail" }
+  default { Out-Hook 'PostToolUse' "${nudge}sweet budget: context at $pct% of the $ce token ceiling, past the limit. $spent Continuing in this session is allowed, but effectiveness may drop and error rates may rise as context grows. Recommend writing $h and resuming in a fresh session. $tail" }
 }
