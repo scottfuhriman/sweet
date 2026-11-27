@@ -12,7 +12,7 @@ Read `<root>/references/gates.md` if not read this session.
 1. Prepare once:
    - `node "<root>/scripts/diff-risk.js" [id] [range|--staged]` saves the diff to `.sweet/state/diffs/<id>.diff` and returns which review gates this change needs and why. The first argument is the task id (default: the active task), never a git flag.
    - With a task id: `node "<root>/scripts/plan.js" pack <id> --save` (prints the pack path; skip if it already exists).
-2. Run checks through the compact runner: `node "<root>/scripts/run-check.js" -- <quality.test_command>`, same for `lint_command`.
+2. Tests and lint: `node "<root>/scripts/plan.js" check <id>` runs the configured commands in the task's worktree and records the results. Without a task id, use run-check.js and say the results are not recorded.
 3. Launch the review agents that diff-risk listed, all in one message so they run in parallel. Model per agent: `models.<agent>` in config when set, else the agent's default. Each brief is only: the pack path, the diff path, for security the flag reasons. Do not paste file contents into briefs.
    - `spec-code-reviewer` for small diffs, else `spec-reviewer` and `code-reviewer`; `security-reviewer` only when flagged (or `quality.security_review: always`).
    - license and deps gates: the best-effort license scan from gates.md.

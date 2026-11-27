@@ -16,7 +16,7 @@ Configured in `quality.gates`. A gate passes, fails (blocking) or warns.
 - The diff is computed once by `diff-risk.js` and saved; reviewers read that file and the context pack, never run git themselves.
 - Changes of `quality.combined_review_max_lines` (default 40) or fewer get one `spec-code-reviewer` instead of two agents.
 - Reviewer models come from `models` in config (defaults: Sonnet for spec and code, the main model for security).
-- Every result is logged with `plan.js gate`, so /sweet:learn counts instead of rereading.
+- Review results are logged with `plan.js gate`; tests and lint only by `plan.js check`, which runs the commands. Each record carries the diff hash, so a verdict goes stale when the code changes. /sweet:learn counts the log instead of rereading.
 
 ## Review output format (all reviewer agents)
 One line per finding, at most 10, most severe first:

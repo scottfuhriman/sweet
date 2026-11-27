@@ -23,8 +23,8 @@ Read `<root>/references/core.md` first if not already read this session.
    - Novice: explain each choice in one sentence. Expert: show defaults and ask only "change any?".
 3. Write the CLAUDE.md pointer: if the project has a CLAUDE.md, append a 3-line "sweet" section pointing to `.sweet/` documents and coding_standards.md. Ask before creating a new CLAUDE.md.
 4. Git files (show the lines and ask before writing):
-   - `.gitignore`: `.sweet/local.yaml`, `.sweet/state/active-task.json`, `.sweet/state/guard/`, `.sweet/metrics/`, `.sweet/state/packs/`, `.sweet/state/diffs/`, `.sweet/state/last-check.log` (personal or generated state). Everything else stays in git for traceability.
-   - `.gitattributes` (team mode): `.sweet/state/history.jsonl merge=union`, `.sweet/state/gates.jsonl merge=union` and `.sweet/discovery/answers*.md merge=union`, so appends from two people merge without conflicts.
+   - `.gitignore`: `.sweet/local.yaml`, `.sweet/state/active-task.json`, `.sweet/state/guard/`, `.sweet/metrics/`, `.sweet/state/packs/`, `.sweet/state/diffs/`, `.sweet/state/checks/`, `.sweet/state/.lock`, `.sweet/state/l4-stop`, `.sweet/state/l4-run.log`, `.sweet/state/last-check.log` (personal or generated state). Everything else stays in git for traceability.
+   - `.gitattributes` (team mode): `.sweet/state/history.jsonl merge=union`, `.sweet/state/gates.jsonl merge=union`, `.sweet/state/tokens.jsonl merge=union` and `.sweet/discovery/answers*.md merge=union`, so appends from two people merge without conflicts.
    - Team mode: create `.sweet/plan/` so each epic gets its own plan file.
 5. Set `phase: discover`. Summarize the settings in at most 8 lines and offer /sweet:discover.
 

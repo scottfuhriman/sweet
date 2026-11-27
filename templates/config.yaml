@@ -30,6 +30,7 @@ git:
   open_pr: true              # L2 and above open a pull or merge request per task
   pr_draft: false
   base_branch: main
+  max_unmerged: 3            # with open_pr, plan.js next hands out no work while this many tasks wait on a merge
 
 ci:
   provider: none             # none | github-actions | gitlab-ci | azure-pipelines | bitbucket | other

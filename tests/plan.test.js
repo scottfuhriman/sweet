@@ -52,7 +52,7 @@ test('next respects deps, status edits keep comments and record history', () => 
 test('team mode reads plan/*.yaml and edits the right file', () => {
   const epic2 = 'version: 1\nitems:\n  - id: T-AB-1\n    title: Theirs\n    status: todo\n    estimate: 1000\n';
   const cwd = project({ 'plan.yaml': PLAN, 'plan/E-AB-1.yaml': epic2, 'prd.md': prd });
-  node('plan.js', ['set', 'T-AB-1', 'blocked'], { cwd });
+  node('plan.js', ['block', 'T-AB-1', 'waiting on owner'], { cwd });
   assert.match(fs.readFileSync(path.join(cwd, '.sweet/plan/E-AB-1.yaml'), 'utf8'), /status: blocked/);
   assert.match(node('plan.js', ['status'], { cwd }).out, /blocked: T-AB-1/);
 });

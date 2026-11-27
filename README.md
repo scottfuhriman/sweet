@@ -79,10 +79,26 @@ Compaction does not reset the count. `/sweet:status usage` shows the totals for 
 
 Packs, diffs and gate verdicts feed reviews, calibration and the retro, so they are enforced by scripts, not left to instructions:
 
-- `plan.js finish <id>` runs diff-risk, lists the reviews the change still needs, and marks the task done only when each has a verdict recorded with `plan.js gate`. `plan.js done` refuses the same way unless given `--force "<reason>"`, which is logged.
+- `plan.js finish <id>` refreshes the diff, lists the gates the change still needs, and moves the task on only when each has a verdict for the current code. `plan.js done` and `plan.js set` refuse the same way unless given `--force "<reason>"`, which is logged.
+- `plan.js check <id>` runs the test and lint commands itself and records exit code, output hash, command hash and diff hash. Test results cannot be recorded by hand.
+- With `git.open_pr`, finish sets `review` and `plan.js merged` moves merged work to done (squash merges included). `plan.js next` hands out nothing while `git.max_unmerged` tasks wait on a merge, and status shows % merged next to % waiting.
+- `plan.js block <id> "<reason>"` logs why a task stopped. `plan.js commit-state` makes one state commit per batch and skips it when nothing changed. Finished task worktrees are pruned unless dirty or locked.
+- A lock in `.sweet/state/.lock` keeps parallel writes safe; only the orchestrator runs plan.js.
+- `plan.js usage --tasks` shows estimate against actual tokens per task: main-session tokens while the task was active plus subagent tokens recorded with `plan.js tokens`.
 - Generated state (packs, diffs, gates, history, active task) always lands in the main checkout's `.sweet/state/`, even when a builder works in a git worktree. `SWEET_STATE_DIR` overrides.
 - After a `git commit` or `gh pr create` for the active task with no gate recorded, the hook adds a one-line reminder.
-- `plan.js audit` lists done tasks missing a pack, diff, gate verdict or commit; L4 batches run it before their report. `plan.js status` also says when the tracker is local next to a GitHub or GitLab remote, so nobody expects issues that are not being created.
+- `plan.js audit` lists done and review tasks missing a pack, diff, current gate verdict or commit, flags gates recorded after the fact or in bursts, tests not written by check, and tasks stuck in doing after a failed gate. L4 batches run it before their report. `plan.js status` also says when the tracker is local next to a GitHub or GitLab remote, so nobody expects issues that are not being created.
+
+## L4 batches back to back
+
+Run from a terminal in the project, not inside Claude:
+
+```
+sh <plugin>/scripts/l4-run.sh 5                      # Linux, macOS, Git Bash
+pwsh -File <plugin>/scripts/l4-run.ps1 -MaxBatches 5   # Windows
+```
+
+Each batch runs `claude -p "/sweet:build batch --unattended"` in a fresh session with `acceptEdits`, a scoped tool list (`SWEET_L4_TOOLS`) and a turn limit (`SWEET_L4_MAX_TURNS`). Permissions are never skipped. The loop stops when the run calls `plan.js stop`, nothing is ready, the unmerged cap is hit, claude fails, or the batch limit is reached, then prints status and audit. The log is `.sweet/state/l4-run.log`.
 
 ## Individual and team use
 
@@ -99,7 +115,7 @@ Hours come from token estimates (`estimates.hours_per_100k_tokens`, default 2). 
 ## Scripts
 
 ```
-node scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id> [--save]|finish <id>|audit|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate ...|gates|trace|graph|calibrate|usage [n]
+node scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id> [--save]|check <id>|finish <id>|merged [id]|block <id> <reason>|audit|commit-state [label]|stop <reason>|tokens <id> <n>|usage --tasks|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate ...|gates|trace|graph|calibrate|usage [n]
 node scripts/run-check.js -- <command>
 node scripts/diff-risk.js [id] [range|--staged]
 node scripts/licenses.js [--stdin]

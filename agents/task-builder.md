@@ -14,9 +14,10 @@ You implement exactly one task. Your brief gives the plugin root, the context pa
 5. If an acceptance criterion or interface cannot be met as written, stop and report it; do not work around it silently.
 6. If the task turns out much larger than its estimate, say so in your report so the plan can be split.
 
-Do not commit and do not change plan.yaml. Return at most 12 lines:
+Do not commit, do not change plan.yaml, and do not run plan.js or diff-risk.js: the orchestrator owns every `.sweet/state` write. Return at most 12 lines:
 - files changed
 - tests added and result
 - lint result
 - deviations or concerns (or "none")
 - anything a reviewer should look at first
+- follow-ups the task leaves (wiring, settings, startup), or "none"

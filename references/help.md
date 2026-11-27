@@ -84,6 +84,8 @@ L1 Pair: Claude codes in small steps, you approve each.
 L2 Task: Claude builds one task end to end, you approve at the gates.
 L3 Parallel: several builders in separate worktrees, you approve merges.
 L4 Unattended: a batch of N tasks without questions, then a checkpoint report and a retro that proposes improvements.
+Back to back without a person: run scripts/l4-run.sh (or l4-run.ps1) from a terminal; each batch gets a fresh session and the loop
+stops on plan.js stop, nothing ready, the unmerged cap or the batch limit.
 Set with /sweet:setup automation, or per run: /sweet:build --level L2.
 
 ## budget
@@ -91,6 +93,7 @@ keywords: tokens, ceiling, context, 150k, limit, cost, usage
 The ceiling (default 150000) is advisory and never blocks work. Quality notices follow the context size: 70%, 85%, and past 100%
 a clear note that continuing is fine but quality may drop and errors may rise. After a compaction they rearm.
 Every notice also shows the session's uncached input plus output total, which compaction never resets.
+Per task: plan.js usage --tasks adds the main-session tokens while the task was active and subagent tokens recorded with plan.js tokens.
 /sweet:status usage lists totals per session. Subagents are not counted. Settings: budget in config.yaml.
 
 ## estimates
@@ -130,6 +133,9 @@ Results are logged with plan.js gate, and test output goes through run-check.js 
 plan.js finish <id> marks a task done only when every gate diff-risk asked for has a recorded verdict; plan.js audit lists done
 tasks missing a pack, diff, gate verdict or commit. Generated state always goes to the main checkout, even from a worktree.
 Turn the done check off with quality.require_gates: false.
+Tests and lint are recorded only by plan.js check <id>, which runs the configured commands itself. A verdict counts only for the diff it
+was recorded against. With git.open_pr, finish sets review and plan.js merged moves merged work to done; next stops handing out work
+while git.max_unmerged tasks wait on a merge.
 
 ## licenses
 keywords: license, spdx, dependency, oss, scan
@@ -159,7 +165,7 @@ state/ active task, handoffs, history.jsonl | metrics/sessions/ token usage per 
 
 ## scripts
 keywords: plan.js, licenses.js, cli, node
-node <root>/scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id> [--save]|finish <id>|audit|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate <id> <gate> <verdict> [cats]|gates [id]|trace|graph|calibrate|usage [n]
+node <root>/scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id> [--save]|check <id>|finish <id>|merged [id]|block <id> <reason>|audit|commit-state [label]|stop <reason>|tokens <id> <n>|usage --tasks|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate <id> <gate> <verdict> [cats]|gates [id]|trace|graph|calibrate|usage [n]
 node <root>/scripts/run-check.js -- <test or lint command>     failures and a short tail only
 node <root>/scripts/diff-risk.js [id] [range|--staged]        saved diff plus which reviews to run (id defaults to the active task)
 Hooks: hooks/run.sh picks sh + awk on Linux and macOS, Node or else PowerShell on Windows.

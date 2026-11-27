@@ -41,6 +41,11 @@ else {
   const base = (config.git && config.git.base_branch) || 'main';
   const mb = git('merge-base', base, 'HEAD').trim();
   diff = (mb ? git('diff', mb) : git('diff', 'HEAD'));
+  // New files the builder has not added yet are part of the change too.
+  for (const f of git('ls-files', '--others', '--exclude-standard').split('\n').filter((x) => x && !x.startsWith('.sweet/'))) {
+    const r = spawnSync('git', ['diff', '--no-index', '--', process.platform === 'win32' ? 'NUL' : '/dev/null', f], { cwd: root, encoding: 'utf8' });
+    diff += (r.stdout || '').replace(/^\+\+\+ b\/.*$/m, `+++ b/${f}`);
+  }
 }
 
 const files = [...new Set((diff.match(/^\+\+\+ b\/(.+)$/gm) || []).map((l) => l.slice(6)))];
@@ -75,8 +80,14 @@ if (manifests.length && configured.includes('deps')) gates.push({ gate: 'deps', 
 
 const diffFile = path.join(state, 'diffs', `${id}.diff`);
 fs.mkdirSync(path.dirname(diffFile), { recursive: true });
+// On trunk the change disappears from the diff once committed; keep the reviewed diff instead of an empty one.
+const saved = path.join(state, 'diffs', `${id}.json`);
+if (!diff.trim() && fs.existsSync(diffFile) && fs.statSync(diffFile).size > 0 && fs.existsSync(saved)) {
+  process.stdout.write(fs.readFileSync(saved, 'utf8') + '\n');
+  process.exit(0);
+}
 fs.writeFileSync(diffFile, diff);
 const skipped = configured.filter((g) => ['spec-review', 'code-review', 'security-review', 'license', 'deps'].includes(g) && !gates.some((x) => x.gate === g || (x.gate === 'spec-code-review' && /^(spec|code)-review$/.test(g))));
-const result = { id, files, added, removed, diff: diffFile.split(path.sep).join('/'), gates, skipped };
+const result = { id, head: git('rev-parse', 'HEAD').trim() || null, files, added, removed, diff: diffFile.split(path.sep).join('/'), gates, skipped };
 fs.writeFileSync(path.join(state, 'diffs', `${id}.json`), JSON.stringify(result));
 console.log(JSON.stringify(result, null, 1));
