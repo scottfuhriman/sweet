@@ -5,7 +5,7 @@ const path = require('path');
 const { parse } = require('./yaml');
 
 const DEFAULT_BUDGET = {
-  ceiling_tokens: 150000,
+  ceiling_tokens: 250000,
   warn_at: 0.7,
   checkpoint_at: 0.85,
   task_max_ratio: 0.8,

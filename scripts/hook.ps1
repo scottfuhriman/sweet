@@ -137,7 +137,7 @@ if ($Mode -eq 'stop') {
   exit 0
 }
 
-$ceiling = [double](Get-Cfg 'budget' 'ceiling_tokens' '150000')
+$ceiling = [double](Get-Cfg 'budget' 'ceiling_tokens' '250000')
 $ratio = $window / $ceiling
 $pct = [int][math]::Floor($ratio * 100 + 0.5)
 $lv = if ($ratio -ge 1) { 3 + [int][math]::Floor(($ratio - 1) / 0.1) }

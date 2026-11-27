@@ -135,7 +135,7 @@ if [ "$mode" = stop ]; then
   exit 0
 fi
 
-ceiling=$(cfg budget ceiling_tokens 150000)
+ceiling=$(cfg budget ceiling_tokens 250000)
 set -- $(awk -v t="$window" -v c="$ceiling" -v w="$(cfg budget warn_at 0.7)" -v k="$(cfg budget checkpoint_at 0.85)" 'BEGIN {
   r = t / c; l = r >= 1 ? 3 + int((r - 1) / 0.1) : (r >= k ? 2 : (r >= w ? 1 : 0)); printf "%d %d\n", l, int(r * 100 + 0.5) }')
 lv=$1 pct=$2

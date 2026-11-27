@@ -89,8 +89,8 @@ stops on plan.js stop, nothing ready, the unmerged cap or the batch limit.
 Set with /sweet:setup automation, or per run: /sweet:build --level L2.
 
 ## budget
-keywords: tokens, ceiling, context, 150k, limit, cost, usage
-The ceiling (default 150000) is advisory and never blocks work. Quality notices follow the context size: 70%, 85%, and past 100%
+keywords: tokens, ceiling, context, 250k, limit, cost, usage
+The ceiling (default 250000) is advisory and never blocks work. Quality notices follow the context size: 70%, 85%, and past 100%
 a clear note that continuing is fine but quality may drop and errors may rise. After a compaction they rearm.
 Every notice also shows the session's uncached input plus output total, which compaction never resets.
 Per task: plan.js usage --tasks adds the main-session tokens while the task was active and subagent tokens recorded with plan.js tokens.

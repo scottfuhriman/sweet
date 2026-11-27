@@ -64,7 +64,7 @@ models:                      # model per agent role: sonnet | opus | haiku | inh
   # discovery, design and planning run in the main session on whatever model you chose
 
 budget:
-  ceiling_tokens: 150000     # advisory context ceiling; past it, quality may drop. Never blocks.
+  ceiling_tokens: 250000     # advisory context ceiling; past it, quality may drop. Never blocks.
   # quality notices follow the context size; each notice also shows the session's uncached total (never reset)
   warn_at: 0.70
   checkpoint_at: 0.85        # suggest a handoff and fresh session

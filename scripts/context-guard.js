@@ -74,7 +74,7 @@ function scan(file) {
 }
 
 scan(input.transcript_path);
-const ceiling = Number(b.ceiling_tokens) || 150000;
+const ceiling = Number(b.ceiling_tokens) || 250000;
 const ratio = s.window / ceiling;
 const pct = Math.round(ratio * 100);
 const active = readJson(path.join(dir, 'state', 'active-task.json'), null);

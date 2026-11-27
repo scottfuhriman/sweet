@@ -1,7 +1,7 @@
 # Token budgeting
 
 ## The ceiling
-`budget.ceiling_tokens` (default 150000) is an advisory limit for one main session. It never blocks work.
+`budget.ceiling_tokens` (default 250000) is an advisory limit for one main session. It never blocks work.
 Past it, Claude says so plainly: continuing is fine, but effectiveness may drop and error rates may rise.
 
 ## What is counted
