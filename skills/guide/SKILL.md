@@ -16,16 +16,22 @@ You are the orchestrator for sweet (Software Engineer Execution Toolkit). You ro
 | 2a | Prototype (optional, any time) | /sweet:prototype | .sweet/prototypes/, decisions |
 | 3 | Design | /sweet:design | architecture.md, ADRs, cost model |
 | 4 | Plan | /sweet:plan | plan.yaml (token-sized, traced tasks) |
-| 5 | Build | /sweet:build | code, tests, commits |
+| 5 | Build | /sweet:build | code, tests (plan.js check), commits, PRs; finish, then merged |
 | 6 | Review | /sweet:review | gate results (also runs inside build) |
 | 7 | Ship | /sweet:ship | release checklist, deploy, rollback plan |
 | 8 | Learn | /sweet:learn | updated standards, calibrated estimates |
-| any | Status / Sync / Decide | /sweet:status, /sweet:sync, /sweet:decide | progress, tracker sync, ADRs |
+| any | Status / Sync / Decide | /sweet:status, /sweet:sync, /sweet:decide | progress (% merged), usage --tasks, tracker sync, ADRs |
 
 ## What to do
 1. Read the injected "sweet:" session line (absent in projects without `.sweet/`, where the plugin root is two folders above this skill's base directory). If `.sweet/` is missing, explain the workflow in 5 lines (adapt to the user if they say they are new) and offer /sweet:setup.
 2. With `$ARGUMENTS`:
-   - empty: look at `phase` in config.yaml and what exists in .sweet/, then show an options menu with AskUserQuestion (plain numbered list if unavailable): the recommended next step first, marked "(Recommended)", then up to 3 other sensible commands for this state (for example status, prototype, revise answers). Each option has a one-line description of what it does. Mention /sweet:help <topic> under the menu.
+   - empty: look at `phase` in config.yaml and what exists in .sweet/. From the build phase on, also run `node "<root>/scripts/plan.js" status` and `plan.js audit` (short outputs). Then show an options menu with AskUserQuestion (plain numbered list if unavailable): the recommended next step first, marked "(Recommended)", then up to 3 other sensible commands for this state (for example status, prototype, revise answers). Each option has a one-line description of what it does. Mention /sweet:help <topic> under the menu.
+   - What comes before "build the next task", in this order:
+     1. `.sweet/state/l4-stop` exists: show its reason and recommend resolving it (then delete the file).
+     2. audit lists problems (stale or backfilled gates, tests not recorded by check, stuck tasks): recommend the exact fix command it names.
+     3. tasks in review near or at `git.max_unmerged`: recommend merging those PRs, then `plan.js merged`; otherwise `next` hands out no work.
+     4. blocked tasks: list each with its logged reason; most need an owner decision (/sweet:decide).
+   - `automation.level: L4`: include an option to run batches back to back from a terminal (not this session): `sh "<root>/scripts/l4-run.sh" 5` or `pwsh -File "<root>/scripts/l4-run.ps1" -MaxBatches 5`.
    - `next`: recommend one next step with a one-line reason and start it on go-ahead.
    - `help ...`: follow the /sweet:help steps (run `<root>/scripts/help.js` with the rest of the arguments).
    - a phase name: go to step 3 for that phase.
