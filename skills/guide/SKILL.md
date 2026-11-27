@@ -13,6 +13,7 @@ You are the orchestrator for sweet (Software Engineer Execution Toolkit). You ro
 |---|---|---|---|
 | 1 | Set up | /sweet:setup | .sweet/config.yaml, glossary, standards |
 | 2 | Discover | /sweet:discover | prd.md (requirements with ids) |
+| 2 alt | Import your documents | /sweet:import | sources.yaml, prd.md linked to your PRD, ADRs, a gap report; then discover asks only about gaps |
 | 2a | Prototype (optional, any time) | /sweet:prototype | .sweet/prototypes/, decisions |
 | 3 | Design | /sweet:design | architecture.md, ADRs, cost model |
 | 4 | Plan | /sweet:plan | plan.yaml (token-sized, traced tasks) |
@@ -37,6 +38,7 @@ You are the orchestrator for sweet (Software Engineer Execution Toolkit). You ro
    - a phase name: go to step 3 for that phase.
 3. To run a phase on the user's go-ahead, Read `<root>/skills/<phase>/SKILL.md` and follow it in this conversation. Do not summarize it back to the user.
 4. Skipping is allowed. If the user jumps ahead (for example straight to build), say what is missing in one line, offer the fast path (a light pass of the missing phase), and respect their choice.
-5. Existing codebase: offer a short survey (top-level layout, stack, test command) written into architecture.md, instead of a full design phase.
+5. Existing documents: when `.sweet/` exists without prd.md and the developer has a PRD, architecture, design or spec package, recommend /sweet:import <folder> instead of discover. When `.sweet/sources.yaml` exists, a changed source shows in `plan.js status`; offer /sweet:import --update.
+6. Existing codebase: offer a short survey (top-level layout, stack, test command) written into architecture.md, instead of a full design phase.
 
 Keep replies short. One recommendation, then stop and let the user answer.

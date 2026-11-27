@@ -6,7 +6,7 @@ sweet (Software Engineer Execution Toolkit) takes a project from idea to product
 You and Claude agree on words, requirements, architecture and plan first. Then the work is built in small,
 traceable tasks at the automation level you choose. Everything is stored as plain files in `.sweet/`.
 Start with /sweet:guide. Type /sweet in the prompt to see every command. /sweet:help <topic> for details.
-Topics: workflow, commands, setup, discover, answers, prototype, design, decide, plan, build, automation, budget, estimates, gates, licenses, methodology, vocabulary, tracker, team, git, ci, files, scripts, config, testing, troubleshooting.
+Topics: workflow, commands, setup, import, discover, answers, prototype, design, decide, plan, build, automation, budget, estimates, gates, licenses, methodology, vocabulary, tracker, team, git, ci, files, scripts, config, testing, troubleshooting.
 
 ## workflow
 keywords: phases, steps, order, lifecycle, sdlc
@@ -19,7 +19,8 @@ keywords: list, slash, menu
 /sweet:guide [next|<phase>]     where you are, what to do next
 /sweet:help [topic|all]         this help
 /sweet:setup [section]          methodology, vocabulary, tracker, automation, budget, licenses, scripting, stack
-/sweet:discover [idea|area|revise Q-n|overview]   interview, answer log, prd.md
+/sweet:import [folder|--update] start from your own PRD, architecture, design, UI/UX or spec documents
+/sweet:discover [idea|area|gaps|revise Q-n|overview]   interview, answer log, prd.md
 /sweet:prototype <question>     throwaway mockup or spike
 /sweet:design [area]            stack, architecture, UI/UX, security, cost, ADRs
 /sweet:decide <decision>|list|ADR-n   record or find decisions
@@ -36,6 +37,14 @@ keywords: configure, init, install, settings
 /sweet:setup asks in short rounds: experience level, project, methodology and vocabulary, tracker, automation level,
 token budget, license policy, dependency budget, scripting language, your usual stack, cost ceilings.
 Rerun one part with /sweet:setup <section>, or edit .sweet/config.yaml directly.
+
+## import
+keywords: documents, docs, spec, specification, existing, package, bring, prd, architecture, design, figma, word, pdf
+Already have a PRD, architecture, design, UI/UX or spec package? /sweet:import <folder> records your documents in
+.sweet/sources.yaml (they stay the source of truth), links requirement ids to their sections (source: docs/PRD.md#login),
+turns stated decisions into ADRs, and reports gaps, conflicts and untestable criteria. Discover then asks only about the gaps.
+Word or Google Docs: export to Markdown or PDF first. When a document changes, status and validate warn and
+/sweet:import --update reviews it; nothing is blocked. Sweet edits your files only with your approval.
 
 ## discover
 keywords: interview, questions, interrogation, requirements, prd, ideation
@@ -169,6 +178,7 @@ node <root>/scripts/plan.js validate|status|next [n]|next --parallel <n>|show <i
 node <root>/scripts/run-check.js -- <test or lint command>     failures and a short tail only
 node <root>/scripts/diff-risk.js [id] [range|--staged]        saved diff plus which reviews to run (id defaults to the active task)
 Hooks: hooks/run.sh picks sh + awk on Linux and macOS, Node or else PowerShell on Windows.
+node <root>/scripts/sources.js scan|outline <file>|add <file> [type]|check|accept <file>|list   your documents as sources
 node <root>/scripts/licenses.js [--stdin]
 node <root>/scripts/help.js [topic|all]
 

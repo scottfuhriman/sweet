@@ -1,7 +1,7 @@
 ---
 name: discover
 description: Discovery and requirements. Interview the developer about themselves, the idea and its goals, then the product, until the user says enough. Keeps a revisable answer log and writes prd.md with traceable requirement ids.
-argument-hint: "[idea | area | revise Q-n | overview]"
+argument-hint: "[idea | area | gaps | revise Q-n | overview]"
 disable-model-invocation: true
 ---
 
@@ -12,6 +12,7 @@ Read `<root>/references/core.md` (if not read this session) and `<root>/referenc
 ## Arguments
 - `revise Q-n`: show that answer, take the new one, log it as a new entry superseding Q-n, update every document listed in its Feeds, check for new contradictions, then show the overview. Done.
 - `overview`: show the project overview from interrogation.md. Done.
+- `gaps` (after /sweet:import): skip area 0 and every area the gap report marks covered. Ask only about missing and partial areas, the contradictions and the untestable acceptance criteria, at the configured depth. Link each answer to the source section it completes. Never re-ask what a source already answers; cite it instead.
 - an idea or area name: start there. Otherwise resume where answers.md left off.
 
 ## Steps

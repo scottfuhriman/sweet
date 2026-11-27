@@ -275,6 +275,16 @@ function validate() {
     }
   }
   for (const r of reqs) if (!covered.has(r)) warns.push(`${r}: no task covers this requirement`);
+  // Developer documents imported as sources: changed ones and broken requirement links are warnings, never errors.
+  const srcLib = require('./lib/sources');
+  for (const s of srcLib.check(root, dir, items)) warns.push(`source ${s.problem}: ${s.path}${s.refs.length ? ` (used by ${s.refs.join(', ')})` : ''}; run /sweet:import --update`);
+  try {
+    for (const m of fs.readFileSync(path.join(dir, 'prd.md'), 'utf8').matchAll(/\*\*((?:R|NFR)-[\w-]+)\*\*[^\n]*?source:\s*([^\s)]+)/g)) {
+      const r = resolve(root, m[2]);
+      if (r.missing) warns.push(`${m[1]}: source ${m[2]} does not exist`);
+      else if (r.error) warns.push(`${m[1]}: source ${m[2]}: ${r.error}`);
+    }
+  } catch { /* no prd */ }
   // A long dependency chain with a PR per task becomes a stack of unmerged PRs.
   if (config.git && config.git.open_pr === true) {
     const memo = new Map();
@@ -323,6 +333,8 @@ function status() {
   if (blocked.length) console.log('blocked: ' + blocked.map((t) => t.id).join(', '));
   const ready = readyItems(plan).map((t) => t.id);
   console.log('ready: ' + (ready.join(', ') || 'none'));
+  const changed = require('./lib/sources').check(root, dir, items);
+  if (changed.length) console.log(`sources: ${changed.length} developer document(s) changed since import (${changed.map((s) => s.path).join(', ')}). /sweet:import --update reviews them.`);
   // Local tracker next to a hosted remote: say so, since no issues are being created.
   const kind = (config.tracker && config.tracker.kind) || 'local';
   if (kind === 'local') {

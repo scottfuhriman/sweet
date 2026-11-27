@@ -26,6 +26,7 @@ Hooks run through Git Bash on Windows (Claude Code's default when Git for Window
 | /sweet:guide | find out where you are and pick the next step from a menu (start here) |
 | /sweet:help [topic\|all] | list commands or explain a topic |
 | /sweet:setup | choose methodology, vocabulary, tracker, automation level, budget, license policy |
+| /sweet:import | start from your own PRD, architecture, design, UI/UX or spec documents |
 | /sweet:discover | get interviewed about the idea; produces `.sweet/prd.md` |
 | /sweet:prototype | build a throwaway mockup or spike to settle a question |
 | /sweet:design | agree stack, architecture, UI and UX, security, cost; produces architecture.md and ADRs |
@@ -38,11 +39,24 @@ Hooks run through Git Bash on Windows (Claude Code's default when Git for Window
 | /sweet:sync | push and pull items with GitHub, GitLab, Jira, Linear and others |
 | /sweet:learn | retro that proposes updates to standards and estimates |
 
+## Bringing your own documents
+
+If you already have a development package, run `/sweet:import docs/` (setup offers it). Your documents stay the source of truth:
+
+- `.sweet/sources.yaml` records each document with a content hash.
+- `prd.md` gets stable requirement ids that link into your sections, for example `R-7 ... (source: docs/PRD.md#password-reset)`. Stated decisions become ADRs that cite their section.
+- You get a gap report (areas covered, partial or missing, conflicts between documents, untestable criteria) and confirm the extracted requirements before planning. Discover then asks only about the gaps.
+- Plan tasks point their reading lists at your sections, so builders read your words.
+- When a document changes, `plan.js status` and `validate` warn and name the affected requirements and tasks. `/sweet:import --update` reviews the change. Nothing is blocked, and sweet edits your files only with your approval.
+
+Markdown, text, OpenAPI and other specs, PDFs and images are read directly. Export Word or Google Docs to Markdown or PDF first.
+
 ## What lands in your repo
 
 ```
 .sweet/
   config.yaml          every setting, editable by hand
+  sources.yaml         your own documents sweet builds from (after /sweet:import)
   glossary.md          one meaning per term
   prd.md               requirements R-n / NFR-n with acceptance criteria
   architecture.md      stack, components, interfaces, cost model
@@ -118,6 +132,7 @@ Hours come from token estimates (`estimates.hours_per_100k_tokens`, default 2). 
 node scripts/plan.js validate|status|next [n]|next --parallel <n>|show <id>|pack <id> [--save]|check <id>|finish <id>|merged [id]|block <id> <reason>|audit|commit-state [label]|stop <reason>|tokens <id> <n>|usage --tasks|section <file> <heading>|start <id>|set <id> <status>|done <id>|checkpoint <id>|gate ...|gates|trace|graph|calibrate|usage [n]
 node scripts/run-check.js -- <command>
 node scripts/diff-risk.js [id] [range|--staged]
+node scripts/sources.js scan|outline <file>|add <file> [type]|check|accept <file>|list
 node scripts/licenses.js [--stdin]
 node scripts/help.js [topic|all]
 ```

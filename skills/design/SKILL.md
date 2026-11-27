@@ -9,6 +9,8 @@ disable-model-invocation: true
 
 Read `<root>/references/core.md` (if not read this session) and `<root>/references/interrogation.md`. Read `.sweet/prd.md`. Copy `<root>/templates/architecture.md` if missing.
 
+With `.sweet/sources.yaml` (after /sweet:import): treat decisions already in the developer's architecture, design and UI/UX documents as agreed. Link them, do not re-ask. Work only on what they leave open (often license policy, cost model, threat model, operations), and write ADRs that cite the source section.
+
 ## Order (skip what the PRD makes obvious)
 1. **Stack.** Offer `stack.common` first if set. Otherwise recommend 2 options with a one-line reason each, judged against the PRD on: fit to the requirements, the developer's experience, ecosystem maturity, license, dependency count, hosting cost and how well models write code for it. Recommend one. Prefer the standard library and platform features over packages.
 2. **Shape.** Components and responsibilities, a mermaid context diagram, where state lives. Pick the simplest architecture that meets the NFRs (a modular monolith beats microservices unless the PRD forces otherwise).
