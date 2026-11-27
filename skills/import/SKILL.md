@@ -20,12 +20,12 @@ The developer's documents stay the source of truth. Do not copy them into `.swee
    Use the documents' own ids in the summary when they have them (for example "FR-12"), so both sides can find each other. Do not invent requirements; anything you infer is marked "(inferred)" and confirmed in step 7.
 5. Decisions already made in the architecture or design documents become ADRs (see /sweet:decide) whose Context links the source section. Domain terms go to glossary.md; stated conventions go to coding_standards.md under Project rules. Fill `stack.chosen` and `quality` test and lint commands when the documents name them.
 6. Gap report, short:
-   - coverage table: each interrogation area marked covered (with link), partial or missing,
+   - coverage table: each product area (1 to 15 in interrogation.md, not area 0) marked covered (with link), partial or missing,
    - contradictions between documents, each with a recommended resolution,
    - acceptance criteria that cannot be tested ("fast", "intuitive"), each with a measurable proposal,
    - requirements marked (inferred).
 7. Have the developer confirm the extracted requirement list before anything is planned. This is the review step that keeps loose prose from turning into wrong tasks.
-8. Ask only about the gaps: run /sweet:discover in `gaps` mode. Answers go to the answer log, linked to the source section they complete. Offer to write an answer back into the developer's document; do it only on approval.
+8. Ask only about the gaps: run /sweet:discover in `gaps` mode. The first question is about a product gap from the Missing or Partial list (data, security, operations, scope limits and so on). Do not open with questions about the developer, their motivation or their goals: a developer who arrives with a document package has already decided what to build. Ask about them later only if a product answer depends on it. Answers go to the answer log, linked to the source section they complete. Offer to write an answer back into the developer's document; do it only on approval.
 9. Run `node "<root>/scripts/plan.js" validate` once tasks exist (it warns about source links that do not resolve and sources that changed). Set `phase` to the first phase with real gaps: design when architecture decisions are missing (design runs in gaps mode), otherwise plan. Offer that command.
 
 ## --update (a source changed)
